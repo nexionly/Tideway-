@@ -44,6 +44,7 @@ import com.example.util.UnitSystem
 import com.example.util.UvCategory
 import com.example.util.VancouverTime
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -133,6 +134,7 @@ fun InteractiveTideChart(
     nowEpochMs: Long,
     unitSystem: UnitSystem,
     modifier: Modifier = Modifier,
+    targetZone: TimeZone = VancouverTime.zone,
 ) {
     if (points.size < 2) return
 
@@ -174,7 +176,7 @@ fun InteractiveTideChart(
                 )
                 Text(
                     text = if (scrubbedPoint != null) {
-                        VancouverTime.formatScrubTimestamp(scrubbedPoint.epochMs, nowEpochMs)
+                        VancouverTime.formatScrubTimestamp(scrubbedPoint.epochMs, nowEpochMs, targetZone)
                     } else {
                         stringResource(R.string.tide_chart_scrub_hint)
                     },
@@ -355,7 +357,7 @@ fun InteractiveTideChart(
                 val p = points[idx]
                 val isNowish = abs(p.epochMs - nowEpochMs) < 90 * 60_000L
                 Text(
-                    text = if (isNowish) "NOW" else VancouverTime.formatCompactHour(p.epochMs),
+                    text = if (isNowish) "NOW" else VancouverTime.formatCompactHour(p.epochMs, targetZone),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = if (isNowish) FontWeight.Bold else FontWeight.Normal,
                     ),
@@ -375,6 +377,7 @@ fun InteractiveUvChart(
     points: List<UvHourlyEntity>,
     nowEpochMs: Long,
     modifier: Modifier = Modifier,
+    targetZone: TimeZone = VancouverTime.zone,
 ) {
     if (points.size < 2) return
 
@@ -414,7 +417,7 @@ fun InteractiveUvChart(
                 )
                 Text(
                     text = if (scrubbed != null) {
-                        "${VancouverTime.formatTime12h(scrubbed.epochMs)} · Clouds ${scrubbed.cloudCoverPct}%"
+                        "${VancouverTime.formatTime12h(scrubbed.epochMs, targetZone)} · Clouds ${scrubbed.cloudCoverPct}%"
                     } else {
                         stringResource(R.string.uv_chart_scrub_hint)
                     },
@@ -610,7 +613,7 @@ fun InteractiveUvChart(
         ) {
             tickIndices.forEach { idx ->
                 Text(
-                    text = VancouverTime.formatCompactHour(points[idx].epochMs),
+                    text = VancouverTime.formatCompactHour(points[idx].epochMs, targetZone),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -19,6 +19,9 @@ object VancouverTime {
             "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
             "yyyy-MM-dd'T'HH:mm:ss'Z'",
             "yyyy-MM-dd'T'HH:mm'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss",
+            "yyyy-MM-dd'T'HH:mm",
+            "yyyy-MM-dd HH:mm",
         )
         for (pattern in patterns) {
             try {
@@ -29,23 +32,24 @@ object VancouverTime {
                 val parsed = sdf.parse(cleaned)
                 if (parsed != null) return parsed.time
             } catch (_: Exception) {
-                // Try next ISO format
+                // Try next UTC ISO format
             }
         }
         return null
     }
 
-    fun parseVancouverLocalIsoToEpoch(iso: String): Long? {
+    fun parseLocalIsoToEpoch(iso: String, targetZone: TimeZone = zone): Long? {
         val cleaned = iso.trim()
         val patterns = listOf(
             "yyyy-MM-dd'T'HH:mm:ss",
             "yyyy-MM-dd'T'HH:mm",
+            "yyyy-MM-dd HH:mm",
             "yyyy-MM-dd",
         )
         for (pattern in patterns) {
             try {
                 val sdf = SimpleDateFormat(pattern, Locale.US).apply {
-                    timeZone = zone
+                    timeZone = targetZone
                     isLenient = false
                 }
                 val parsed = sdf.parse(cleaned)
@@ -57,6 +61,8 @@ object VancouverTime {
         return null
     }
 
+    fun parseVancouverLocalIsoToEpoch(iso: String): Long? = parseLocalIsoToEpoch(iso, zone)
+
     fun formatUtcIso(epochMs: Long): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = utcZone
@@ -64,40 +70,47 @@ object VancouverTime {
         return sdf.format(Date(epochMs))
     }
 
-    fun formatTime12h(epochMs: Long): String {
-        val sdf = SimpleDateFormat("h:mm a", Locale.US).apply {
-            timeZone = zone
+    fun formatNoaaUtcDate(epochMs: Long): String {
+        val sdf = SimpleDateFormat("yyyyMMdd HH:mm", Locale.US).apply {
+            timeZone = utcZone
         }
         return sdf.format(Date(epochMs))
     }
 
-    fun formatCompactHour(epochMs: Long): String {
+    fun formatTime12h(epochMs: Long, targetZone: TimeZone = zone): String {
+        val sdf = SimpleDateFormat("h:mm a", Locale.US).apply {
+            timeZone = targetZone
+        }
+        return sdf.format(Date(epochMs))
+    }
+
+    fun formatCompactHour(epochMs: Long, targetZone: TimeZone = zone): String {
         val sdf = SimpleDateFormat("ha", Locale.US).apply {
-            timeZone = zone
+            timeZone = targetZone
         }
         return sdf.format(Date(epochMs)).lowercase(Locale.US).replace("m", "")
     }
 
-    fun formatFooterClock(epochMs: Long): String {
+    fun formatFooterClock(epochMs: Long, targetZone: TimeZone = zone): String {
         val sdf = SimpleDateFormat("EEE, MMM d · h:mm a z", Locale.US).apply {
-            timeZone = zone
+            timeZone = targetZone
         }
         return sdf.format(Date(epochMs))
     }
 
-    fun formatDayShort(epochMs: Long, nowMs: Long = nowMillis()): String {
-        val dayDelta = vancouverDayDelta(nowMs, epochMs)
+    fun formatDayShort(epochMs: Long, nowMs: Long = nowMillis(), targetZone: TimeZone = zone): String {
+        val dayDelta = dayDelta(nowMs, epochMs, targetZone)
         return when (dayDelta) {
             0 -> "Today"
             1 -> "Tomorrow"
             -1 -> "Yesterday"
-            else -> SimpleDateFormat("EEE", Locale.US).apply { timeZone = zone }.format(Date(epochMs))
+            else -> SimpleDateFormat("EEE", Locale.US).apply { timeZone = targetZone }.format(Date(epochMs))
         }
     }
 
-    fun formatScrubTimestamp(epochMs: Long, nowMs: Long = nowMillis()): String {
-        val day = formatDayShort(epochMs, nowMs)
-        return "$day · ${formatTime12h(epochMs)}"
+    fun formatScrubTimestamp(epochMs: Long, nowMs: Long = nowMillis(), targetZone: TimeZone = zone): String {
+        val day = formatDayShort(epochMs, nowMs, targetZone)
+        return "$day · ${formatTime12h(epochMs, targetZone)}"
     }
 
     fun formatCountdown(diffMs: Long): String {
@@ -124,8 +137,8 @@ object VancouverTime {
 
     fun formatDaysSinceDate(dateIso: String?, nowMs: Long = nowMillis()): String {
         if (dateIso.isNullOrBlank()) return "Seasonal schedule"
-        val sampleMs = parseVancouverLocalIsoToEpoch(dateIso) ?: return "Seasonal schedule"
-        val delta = vancouverDayDelta(sampleMs, nowMs)
+        val sampleMs = parseLocalIsoToEpoch(dateIso, zone) ?: return "Seasonal schedule"
+        val delta = dayDelta(sampleMs, nowMs, zone)
         return when {
             delta <= 0 -> "Sampled today"
             delta == 1 -> "Sampled 1 day ago"
@@ -133,8 +146,8 @@ object VancouverTime {
         }
     }
 
-    fun startOfVancouverDay(nowMs: Long = nowMillis(), dayOffset: Int = 0): Long {
-        val cal = Calendar.getInstance(zone, Locale.US).apply {
+    fun startOfDay(nowMs: Long = nowMillis(), dayOffset: Int = 0, targetZone: TimeZone = zone): Long {
+        val cal = Calendar.getInstance(targetZone, Locale.US).apply {
             timeInMillis = nowMs
             add(Calendar.DAY_OF_YEAR, dayOffset)
             set(Calendar.HOUR_OF_DAY, 0)
@@ -145,15 +158,15 @@ object VancouverTime {
         return cal.timeInMillis
     }
 
-    fun isWithinToday(epochMs: Long, nowMs: Long = nowMillis()): Boolean {
-        val start = startOfVancouverDay(nowMs, 0)
-        val end = startOfVancouverDay(nowMs, 1)
+    fun isWithinToday(epochMs: Long, nowMs: Long = nowMillis(), targetZone: TimeZone = zone): Boolean {
+        val start = startOfDay(nowMs, 0, targetZone)
+        val end = startOfDay(nowMs, 1, targetZone)
         return epochMs in start until end
     }
 
     fun isVchMonitoringSeason(nowMs: Long = nowMillis()): Boolean {
         val cal = Calendar.getInstance(zone, Locale.US).apply { timeInMillis = nowMs }
-        val month = cal.get(Calendar.MONTH) // 0-indexed: May = 4, Sept = 8
+        val month = cal.get(Calendar.MONTH)
         return month in Calendar.MAY..Calendar.SEPTEMBER
     }
 
@@ -164,9 +177,9 @@ object VancouverTime {
         return sdf.format(Date(epochMs))
     }
 
-    private fun vancouverDayDelta(fromMs: Long, toMs: Long): Int {
-        val fromStart = startOfVancouverDay(fromMs, 0)
-        val toStart = startOfVancouverDay(toMs, 0)
+    private fun dayDelta(fromMs: Long, toMs: Long, targetZone: TimeZone): Int {
+        val fromStart = startOfDay(fromMs, 0, targetZone)
+        val toStart = startOfDay(toMs, 0, targetZone)
         return ((toStart - fromStart) / 86_400_000L).toInt()
     }
 }

@@ -3,7 +3,7 @@
 
   # Tideway
 
-  **Real-time coastal tides, UV & sun safety, and beach water quality for Android.**
+  **Real-time coastal tides, weather & sunrise/sunset, UV safety, and beach water quality for Android.**
 
   ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white)
   ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
@@ -39,7 +39,7 @@
 
 ## Overview
 
-**Tideway** brings together coastal hydrographic tides, UV & atmospheric attenuation forecasts, and beach water quality into a single distraction-free Material 3 Android app—configured for Vancouver, BC (Point Atkinson, English Bay, Burrard Inlet, North Shore, and Bowen Island) and pinned strictly to `America/Vancouver` local time.
+**Tideway** brings together coastal hydrographic tides, full local weather with sunrise & sunset tracking, UV & atmospheric attenuation forecasts, and beach water quality into a single distraction-free Material 3 Android app. It works for **any location worldwide**—supporting live city search, device location detection, and automatic local timezones—while surfacing official **Vancouver Coastal Health (VCH)** beach water quality exclusively when viewing the Metro Vancouver area.
 
 Designed for swimmers, paddlers, beachgoers, and coastal commuters, Tideway renders instantaneously from its local Room cache and refreshes silently in the background so conditions remain readable even at low-signal beaches.
 
@@ -47,11 +47,22 @@ Designed for swimmers, paddlers, beachgoers, and coastal commuters, Tideway rend
 
 ## Key Features
 
+### Global Location Picker
+- **Search Anywhere**: Live worldwide city and coastline search powered by Open-Meteo Geocoding, plus one-tap **Use Current Location** and curated coastal quick-picks.
+- **Automatic Local Timezones**: Tide curves, solar windows, and footer clocks automatically adapt to each location's IANA timezone.
+
 ### Tides
-- **Live Interpolated Tide Height**: Continuous Point Atkinson (`07795`) water height with Rising/Falling indicator and live countdown to the next High or Low tide.
+- **Multi-Provider Global Tides**: Automatically resolves official **DFO Canada** stations across Canada (including Point Atkinson `07795`), official **NOAA CO-OPS** stations across the United States, and **Open-Meteo Marine** sea-level predictions for coastlines worldwide.
+- **Live Interpolated Tide Height**: Continuous water height with Rising/Falling indicator, vertical datum label, and live countdown to the next High or Low tide.
 - **Next Extremes & Sparklines**: Dedicated bento tiles for approaching High and Low tides with custom Canvas `TideMiniCurve` sparklines and daily tidal range.
-- **Interactive 48-Hour Tide Curve**: Smooth GPU-accelerated Canvas chart with water-height gradient fills, extrema dots, synchronized Vancouver **Now** marker, and horizontal touch scrubbing.
+- **Interactive 48-Hour Tide Curve**: Smooth GPU-accelerated Canvas chart with water-height gradient fills, extrema dots, synchronized **Now** marker, and horizontal touch scrubbing.
 - **Coastal Context**: Live wind speed, compass bearing, air temperature, and daily sunrise/sunset schedule.
+
+### Weather & Sunrise / Sunset
+- **Live Conditions & Feels Like**: Current temperature, apparent temperature, today's high/low, and day/night WMO condition summaries.
+- **Sunrise & Sunset Solar Arc**: Custom Canvas horizon arc displaying live solar progress, exact sunrise and sunset times in the location's timezone, total daylight duration, and countdown to the next solar transition.
+- **24-Hour & 7-Day Forecasts**: Scrollable hourly outlook with precipitation probabilities and a 7-day forecast with thermal range bars.
+- **Atmospheric Telemetry**: Bento metric tiles for wind & gusts, rain chance & cloud cover, relative humidity, and barometric pressure (`hPa` / `inHg`).
 
 ### UV & Sun Safety
 - **Real-Time UV Index & EPA Scale**: Dynamic 5-tier color coding (*Low → Moderate → High → Very High → Extreme*) alongside daily peak UV and anticipated peak time.
@@ -59,7 +70,8 @@ Designed for swimmers, paddlers, beachgoers, and coastal commuters, Tideway rend
 - **Fitzpatrick Skin Type Calculator (Types I–VI)**: Interactive selector persisted in DataStore that dynamically computes safe unshaded exposure minutes.
 - **Interactive Daylight UV Curve**: Scrubbable bell-curve forecast overlaid with a dashed clear-sky comparison curve.
 
-### Water Quality & Beaches
+### Water Quality & Beaches *(Vancouver, BC Only)*
+- **Location-Aware Tab**: Automatically appears when your selected location is within the Metro Vancouver / Burrard Inlet / North Shore region and stays hidden elsewhere.
 - **Swim Safety Status**: Glanceable status banners (*Safe for Swimming*, *Advisory*, *Closed*, or *Off-Season Monitoring*) paired with Health Canada *E. coli* threshold context (`200 CFU / 100 mL`) and one-tap **Verify on VCH** portal links.
 - **Live Sea Conditions**: Real-time sea surface temperature, surface swell height, salinity profile, and Vancouver-date sampling recency.
 - **Searchable Beach Directory & Favorites**: Instant filtering and quick-star favorites across 12 Vancouver & North Shore beaches (Kitsilano, English Bay, Jericho, Spanish Banks, Third Beach, Sunset Beach, Locarno, Second Beach, Trout Lake, Ambleside, Deep Cove, and Sandy Beach on Bowen Island).
@@ -75,10 +87,12 @@ Designed for swimmers, paddlers, beachgoers, and coastal commuters, Tideway rend
 
 | Data Stream | Provider | Details |
 | :--- | :--- | :--- |
-| **Tide Predictions & Extrema** | [Fisheries and Oceans Canada (DFO IWLS API)](https://api-iwls.dfo-mpo.gc.ca/) | Station `07795` (Point Atkinson) — continuous `wlp` and high/low `wlp-hilo` water levels |
-| **UV Index, Cloud, Wind & Solar** | [Open-Meteo Forecast API](https://open-meteo.com/) | Hourly `uv_index`, `uv_index_clear_sky`, `cloud_cover`, `wind_speed_10m`, `wind_direction_10m`, and daily `sunrise`/`sunset` |
-| **Sea Temperature & Swell** | [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) | Live `sea_surface_temperature` and `wave_height` for English Bay & Howe Sound |
-| **Beach Water Advisories** | [Vancouver Coastal Health (VCH)](https://www.vch.ca/en/service/public-beach-water-quality) | Live portal advisory checks, seasonal monitoring awareness (May–Sept), and direct verification links |
+| **Global Location Search** | [Open-Meteo Geocoding API](https://open-meteo.com/en/docs/geocoding-api) | Worldwide city/coast lookup with coordinates and IANA timezones |
+| **Canada Tide Predictions** | [Fisheries and Oceans Canada (DFO IWLS API)](https://api-iwls.dfo-mpo.gc.ca/) | Nearest operating Canadian tidal station (`wlp` & `wlp-hilo`), including Point Atkinson `07795` |
+| **US Tide Predictions** | [NOAA CO-OPS Tides & Currents API](https://api.tidesandcurrents.noaa.gov/) | Nearest US tidal station predictions (`MLLW`, 15-min & `hilo`) |
+| **Global Coastal Sea Level & Swell** | [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) | Global `sea_level_height_msl`, `sea_surface_temperature`, and `wave_height` |
+| **Weather, UV, Wind & Solar** | [Open-Meteo Forecast API](https://open-meteo.com/) | Worldwide current weather, 24h hourly & 7-day forecasts, `sunrise`/`sunset`/`daylight_duration`, `uv_index`, `cloud_cover`, `pressure_msl`, and wind gusts |
+| **Vancouver Beach Water Quality** | [Vancouver Coastal Health (VCH)](https://www.vch.ca/en/service/public-beach-water-quality) | Shown exclusively in the Vancouver area — advisory checks, seasonal status, and direct report links |
 
 ---
 

@@ -1,23 +1,30 @@
 package com.example.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BeachAccess
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Waves
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.BeachAccess
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Waves
@@ -36,16 +43,20 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -54,14 +65,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.ui.components.LocationPickerBottomSheet
 import com.example.ui.components.PreferencesBottomSheet
 import com.example.ui.screens.TidesScreen
 import com.example.ui.screens.UvScreen
 import com.example.ui.screens.WaterQualityScreen
+import com.example.ui.screens.WeatherScreen
+import com.example.ui.theme.TidewayThemeTokens
 import com.example.ui.viewmodel.TidewayUiState
 import com.example.ui.viewmodel.TidewayViewModel
 
 const val ROUTE_TIDES = "tides"
+const val ROUTE_WEATHER = "weather"
 const val ROUTE_UV = "uv"
 const val ROUTE_WATER = "water"
 
@@ -73,13 +88,20 @@ private data class MarineTab(
     val testTag: String,
 )
 
-private val marineTabs = listOf(
+private val allMarineTabs = listOf(
     MarineTab(
         route = ROUTE_TIDES,
         labelRes = R.string.nav_tides,
         selectedIcon = Icons.Rounded.Waves,
         unselectedIcon = Icons.Outlined.Waves,
         testTag = "nav_tab_tides",
+    ),
+    MarineTab(
+        route = ROUTE_WEATHER,
+        labelRes = R.string.nav_weather,
+        selectedIcon = Icons.Rounded.Cloud,
+        unselectedIcon = Icons.Outlined.Cloud,
+        testTag = "nav_tab_weather",
     ),
     MarineTab(
         route = ROUTE_UV,
@@ -107,6 +129,28 @@ fun TidewayApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_TIDES
     var showPreferencesSheet by remember { mutableStateOf(false) }
+    var showLocationSheet by remember { mutableStateOf(false) }
+
+    // Water Quality tab is exclusively shown when the active location is in Metro Vancouver
+    val visibleTabs = remember(uiState.isWaterQualityAvailable) {
+        if (uiState.isWaterQualityAvailable) {
+            allMarineTabs
+        } else {
+            allMarineTabs.filterNot { it.route == ROUTE_WATER }
+        }
+    }
+
+    // Automatically return to Tides if user switches to a non-Vancouver location while on the Water tab
+    LaunchedEffect(uiState.isWaterQualityAvailable, currentRoute) {
+        if (!uiState.isWaterQualityAvailable && currentRoute == ROUTE_WATER) {
+            navController.navigate(ROUTE_TIDES) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    inclusive = false
+                }
+                launchSingleTop = true
+            }
+        }
+    }
 
     fun navigateToTab(route: String) {
         navController.navigate(route) {
@@ -128,6 +172,7 @@ fun TidewayApp(
             topBar = {
                 CompactMarineTopBar(
                     uiState = uiState,
+                    onOpenLocationPicker = { showLocationSheet = true },
                     onRefresh = { viewModel.refreshAll() },
                     onOpenPreferences = { showPreferencesSheet = true },
                 )
@@ -138,7 +183,7 @@ fun TidewayApp(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 2.dp,
                     ) {
-                        marineTabs.forEach { tab ->
+                        visibleTabs.forEach { tab ->
                             val selected = currentRoute == tab.route
                             NavigationBarItem(
                                 selected = selected,
@@ -179,7 +224,7 @@ fun TidewayApp(
                         containerColor = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxHeight(),
                     ) {
-                        marineTabs.forEach { tab ->
+                        visibleTabs.forEach { tab ->
                             val selected = currentRoute == tab.route
                             NavigationRailItem(
                                 selected = selected,
@@ -226,10 +271,17 @@ fun TidewayApp(
                         composable(ROUTE_TIDES) {
                             TidesScreen(
                                 uiState = uiState,
+                                onOpenLocationPicker = { showLocationSheet = true },
                                 onRefresh = {
                                     viewModel.refreshTides()
                                     viewModel.refreshUv()
                                 },
+                            )
+                        }
+                        composable(ROUTE_WEATHER) {
+                            WeatherScreen(
+                                uiState = uiState,
+                                onRefresh = { viewModel.refreshUv() },
                             )
                         }
                         composable(ROUTE_UV) {
@@ -254,6 +306,23 @@ fun TidewayApp(
         }
     }
 
+    if (showLocationSheet) {
+        LocationPickerBottomSheet(
+            activeLocation = uiState.activeLocation,
+            searchQuery = uiState.locationSearchQuery,
+            searchResults = uiState.locationSearchResults,
+            isSearching = uiState.isSearchingLocations,
+            searchError = uiState.locationSearchError,
+            onSearchQueryChange = viewModel::updateLocationSearchQuery,
+            onSelectLocation = viewModel::selectLocation,
+            onUseDeviceCoordinates = viewModel::selectCoordinatesFromDevice,
+            onDismiss = {
+                viewModel.clearLocationSearch()
+                showLocationSheet = false
+            },
+        )
+    }
+
     if (showPreferencesSheet) {
         PreferencesBottomSheet(
             unitSystem = uiState.preferences.unitSystem,
@@ -268,9 +337,11 @@ fun TidewayApp(
 @Composable
 private fun CompactMarineTopBar(
     uiState: TidewayUiState,
+    onOpenLocationPicker: () -> Unit,
     onRefresh: () -> Unit,
     onOpenPreferences: () -> Unit,
 ) {
+    val tokens = TidewayThemeTokens.colors
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier
@@ -280,25 +351,45 @@ private fun CompactMarineTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
+                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // Tappable Location Selector Pill
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, tokens.cardBorder),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(min = 44.dp)
+                    .clip(CircleShape)
+                    .testTag("top_location_button")
+                    .clickable(role = Role.Button, onClick = onOpenLocationPicker),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Waves,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-                Column {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocationOn,
+                        contentDescription = stringResource(R.string.action_change_location),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onBackground,
+                        text = uiState.activeLocation.shortLabel,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

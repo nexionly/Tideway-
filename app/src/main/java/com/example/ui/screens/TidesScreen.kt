@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Height
+import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Water
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Button
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.TideExtremeEntity
@@ -49,17 +51,21 @@ import com.example.ui.viewmodel.TidewayUiState
 import com.example.util.UnitFormatters
 import com.example.util.UnitSystem
 import com.example.util.VancouverTime
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TidesScreen(
     uiState: TidewayUiState,
+    onOpenLocationPicker: () -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snapshot = uiState.tideSnapshot
     val unitSystem = uiState.preferences.unitSystem
     val tokens = TidewayThemeTokens.colors
+    val location = uiState.activeLocation
+    val targetZone = location.timeZone
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshingTides,
@@ -68,8 +74,14 @@ fun TidesScreen(
             .fillMaxSize()
             .testTag("tides_screen"),
     ) {
-        if (snapshot == null) {
+        if (uiState.isInlandNoTides && !uiState.isRefreshingTides) {
+            TidesInlandState(
+                locationName = location.shortLabel,
+                onChooseCoast = onOpenLocationPicker,
+            )
+        } else if (snapshot == null) {
             TidesEmptyState(
+                locationName = location.name,
                 isLoading = uiState.isRefreshingTides,
                 error = uiState.tideError,
                 onRetry = onRefresh,
@@ -94,9 +106,12 @@ fun TidesScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = stringResource(R.string.station_label),
+                                text = snapshot.stationLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = tokens.heroTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
                             )
                             StatusPill(
                                 text = if (snapshot.isRising) {
@@ -128,6 +143,14 @@ fun TidesScreen(
                                 color = tokens.chartAccent,
                                 modifier = Modifier.padding(bottom = 8.dp),
                             )
+                            if (snapshot.datumLabel.isNotBlank()) {
+                                Text(
+                                    text = snapshot.datumLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tokens.heroTextSecondary.copy(alpha = 0.78f),
+                                    modifier = Modifier.padding(bottom = 11.dp),
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -136,7 +159,7 @@ fun TidesScreen(
                         if (nextExtreme != null) {
                             val label = if (nextExtreme.isHigh) "High" else "Low"
                             val countdown = VancouverTime.formatCountdown(nextExtreme.epochMs - uiState.nowEpochMs)
-                            val targetTime = VancouverTime.formatTime12h(nextExtreme.epochMs)
+                            val targetTime = VancouverTime.formatTime12h(nextExtreme.epochMs, targetZone)
                             val targetHeight = UnitFormatters.formatHeight(nextExtreme.heightMeters, unitSystem)
                             Text(
                                 text = "$label in $countdown · $targetTime ($targetHeight)",
@@ -160,6 +183,7 @@ fun TidesScreen(
                             isHigh = true,
                             unitSystem = unitSystem,
                             nowEpochMs = uiState.nowEpochMs,
+                            targetZone = targetZone,
                             accentColor = tokens.chartAccent,
                             modifier = Modifier
                                 .weight(1f)
@@ -171,6 +195,7 @@ fun TidesScreen(
                             isHigh = false,
                             unitSystem = unitSystem,
                             nowEpochMs = uiState.nowEpochMs,
+                            targetZone = targetZone,
                             accentColor = tokens.chartSecondary,
                             modifier = Modifier
                                 .weight(1f)
@@ -187,6 +212,7 @@ fun TidesScreen(
                             extremes = snapshot.chartExtremes,
                             nowEpochMs = uiState.nowEpochMs,
                             unitSystem = unitSystem,
+                            targetZone = targetZone,
                         )
                     }
                 }
@@ -197,7 +223,6 @@ fun TidesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        // Today's Tidal Range
                         BentoMetricTile(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -240,7 +265,6 @@ fun TidesScreen(
                             }
                         }
 
-                        // Coastal Wind & Sunrise/Sunset Context
                         BentoMetricTile(modifier = Modifier.weight(1f)) {
                             val marineCtx = uiState.marineContext
                             Row(
@@ -261,6 +285,8 @@ fun TidesScreen(
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             if (marineCtx != null) {
+                                val ctxZone = marineCtx.timezoneId.takeIf { it.isNotBlank() }
+                                    ?.let { TimeZone.getTimeZone(it) } ?: targetZone
                                 val dir = UnitFormatters.formatCompassDirection(marineCtx.windDirectionDeg)
                                 val spd = UnitFormatters.formatWindSpeed(marineCtx.windSpeedKmh, unitSystem)
                                 Text(
@@ -270,10 +296,10 @@ fun TidesScreen(
                                     maxLines = 1,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                val sunriseMs = VancouverTime.parseVancouverLocalIsoToEpoch(marineCtx.sunriseIso)
-                                val sunsetMs = VancouverTime.parseVancouverLocalIsoToEpoch(marineCtx.sunsetIso)
+                                val sunriseMs = VancouverTime.parseLocalIsoToEpoch(marineCtx.sunriseIso, ctxZone)
+                                val sunsetMs = VancouverTime.parseLocalIsoToEpoch(marineCtx.sunsetIso, ctxZone)
                                 val sunText = if (sunriseMs != null && sunsetMs != null) {
-                                    "${VancouverTime.formatTime12h(sunriseMs)} – ${VancouverTime.formatTime12h(sunsetMs)}"
+                                    "${VancouverTime.formatTime12h(sunriseMs, ctxZone)} – ${VancouverTime.formatTime12h(sunsetMs, ctxZone)}"
                                 } else {
                                     "Air ${UnitFormatters.formatTemperature(marineCtx.airTempC, unitSystem)}"
                                 }
@@ -305,13 +331,15 @@ fun TidesScreen(
                     }
                 }
 
-                // 5. Minimal Vancouver Local Clock Footer
+                // 5. Minimal Local Clock Footer
                 item(key = "tide_footer") {
                     VancouverFooter(
                         nowEpochMs = uiState.nowEpochMs,
                         lastSyncedMs = uiState.tideLastSyncedMs,
                         errorMessage = uiState.tideError,
                         onRetry = onRefresh,
+                        locationName = location.name,
+                        targetZone = targetZone,
                     )
                 }
             }
@@ -326,6 +354,7 @@ private fun TideExtremeBentoCard(
     isHigh: Boolean,
     unitSystem: UnitSystem,
     nowEpochMs: Long,
+    targetZone: TimeZone,
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -357,7 +386,7 @@ private fun TideExtremeBentoCard(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "${VancouverTime.formatTime12h(extreme.epochMs)} · ${VancouverTime.formatDayShort(extreme.epochMs, nowEpochMs)}",
+                text = "${VancouverTime.formatTime12h(extreme.epochMs, targetZone)} · ${VancouverTime.formatDayShort(extreme.epochMs, nowEpochMs, targetZone)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = accentColor,
                 maxLines = 1,
@@ -373,7 +402,51 @@ private fun TideExtremeBentoCard(
 }
 
 @Composable
+private fun TidesInlandState(
+    locationName: String,
+    onChooseCoast: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Landscape,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(48.dp),
+            )
+            Text(
+                text = "${stringResource(R.string.tide_inland_title)} ($locationName)",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(R.string.tide_inland_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Button(
+                onClick = onChooseCoast,
+                modifier = Modifier.testTag("inland_choose_coast_btn"),
+            ) {
+                Text(text = stringResource(R.string.tide_inland_choose_coast))
+            }
+        }
+    }
+}
+
+@Composable
 private fun TidesEmptyState(
+    locationName: String,
     isLoading: Boolean,
     error: String?,
     onRetry: () -> Unit,
@@ -391,7 +464,7 @@ private fun TidesEmptyState(
             if (isLoading) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 Text(
-                    text = "Loading Point Atkinson tides…",
+                    text = "Loading $locationName tides…",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

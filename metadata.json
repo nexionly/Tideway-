@@ -1,6 +1,6 @@
 {
   "name": "Tideway",
-  "description": "Real-time coastal tides, UV & sun safety, and Vancouver beach water quality with interactive charts and offline caching.",
+  "description": "Real-time global coastal tides, UV & sun safety, and Vancouver beach water quality with interactive charts and offline caching.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

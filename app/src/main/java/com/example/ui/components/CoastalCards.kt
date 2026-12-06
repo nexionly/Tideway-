@@ -53,6 +53,7 @@ import com.example.ui.theme.TidewayThemeTokens
 import com.example.util.ThemePreference
 import com.example.util.UnitSystem
 import com.example.util.VancouverTime
+import java.util.TimeZone
 
 @Composable
 fun HeroCoastalCard(
@@ -200,6 +201,8 @@ fun VancouverFooter(
     errorMessage: String?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    locationName: String = stringResource(R.string.vancouver_time_prefix),
+    targetZone: TimeZone = VancouverTime.zone,
 ) {
     Column(
         modifier = modifier
@@ -248,7 +251,7 @@ fun VancouverFooter(
         }
 
         Text(
-            text = "${stringResource(R.string.vancouver_time_prefix)} · ${VancouverTime.formatFooterClock(nowEpochMs)}$syncSuffix",
+            text = "$locationName · ${VancouverTime.formatFooterClock(nowEpochMs, targetZone)}$syncSuffix",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag("vancouver_footer_clock"),

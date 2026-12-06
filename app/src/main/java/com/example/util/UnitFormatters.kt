@@ -70,6 +70,31 @@ object UnitFormatters {
         }
     }
 
+    fun formatTemperatureRounded(celsius: Double, unitSystem: UnitSystem): String {
+        return if (unitSystem == UnitSystem.METRIC) {
+            "${celsius.roundToInt()}°"
+        } else {
+            val f = celsius * 9.0 / 5.0 + 32.0
+            "${f.roundToInt()}°"
+        }
+    }
+
+    fun formatPressure(hpa: Double, unitSystem: UnitSystem): String {
+        return if (unitSystem == UnitSystem.METRIC) {
+            "${hpa.roundToInt()} hPa"
+        } else {
+            val inHg = hpa * 0.02952998
+            String.format(Locale.US, "%.2f inHg", inHg)
+        }
+    }
+
+    fun formatDaylightSeconds(seconds: Double): String {
+        val totalMinutes = (seconds / 60.0).roundToInt().coerceAtLeast(0)
+        val h = totalMinutes / 60
+        val m = totalMinutes % 60
+        return "${h}h ${m}m"
+    }
+
     fun formatWindSpeed(kmh: Double, unitSystem: UnitSystem): String {
         return if (unitSystem == UnitSystem.METRIC) {
             "${kmh.roundToInt()} km/h"

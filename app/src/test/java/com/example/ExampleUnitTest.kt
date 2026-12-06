@@ -1,14 +1,19 @@
 package com.example
 
 import com.example.util.FitzpatrickSkinType
+import com.example.util.MarineLocation
 import com.example.util.UnitFormatters
 import com.example.util.UnitSystem
 import com.example.util.UvCategory
 import com.example.util.VancouverTime
+import com.example.util.WeatherCodeMapper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 class ExampleUnitTest {
 
@@ -18,7 +23,22 @@ class ExampleUnitTest {
         assertEquals("11.2 ft", UnitFormatters.formatHeight(3.4, UnitSystem.IMPERIAL))
         assertEquals("15.0°C", UnitFormatters.formatTemperature(15.0, UnitSystem.METRIC))
         assertEquals("59.0°F", UnitFormatters.formatTemperature(15.0, UnitSystem.IMPERIAL))
+        assertEquals("15°", UnitFormatters.formatTemperatureRounded(15.2, UnitSystem.METRIC))
+        assertEquals("59°", UnitFormatters.formatTemperatureRounded(15.0, UnitSystem.IMPERIAL))
+        assertEquals("1013 hPa", UnitFormatters.formatPressure(1013.2, UnitSystem.METRIC))
+        assertEquals("29.92 inHg", UnitFormatters.formatPressure(1013.2, UnitSystem.IMPERIAL))
+        assertEquals("14h 30m", UnitFormatters.formatDaylightSeconds(14.5 * 3600.0))
         assertEquals("NW", UnitFormatters.formatCompassDirection(315))
+    }
+
+    @Test
+    fun weatherCodeMapper_describesDayNightAndConditions() {
+        assertEquals("Clear Sky", WeatherCodeMapper.describe(0, isDay = true).label)
+        assertEquals("Clear Night", WeatherCodeMapper.describe(0, isDay = false).label)
+        assertEquals("Partly Cloudy", WeatherCodeMapper.describe(2).label)
+        assertEquals("Coastal Fog", WeatherCodeMapper.describe(45).label)
+        assertEquals("Rain", WeatherCodeMapper.describe(63).label)
+        assertEquals("Thunderstorm", WeatherCodeMapper.describe(95).label)
     }
 
     @Test
@@ -34,10 +54,38 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun vancouverTime_parsesUtcToLocalPdt() {
+    fun timezoneParsing_supportsGlobalTimezones() {
         val utcEpoch = VancouverTime.parseUtcIsoToEpoch("2026-06-15T19:00:00Z")
         assertNotNull(utcEpoch)
-        assertEquals("12:00 PM", VancouverTime.formatTime12h(utcEpoch!!))
+        assertEquals("12:00 PM", VancouverTime.formatTime12h(utcEpoch!!, TimeZone.getTimeZone("America/Vancouver")))
+        assertEquals("8:00 PM", VancouverTime.formatTime12h(utcEpoch, TimeZone.getTimeZone("Europe/London")))
+        assertEquals("4:00 AM", VancouverTime.formatTime12h(utcEpoch, TimeZone.getTimeZone("Asia/Tokyo")))
         assertEquals("2h 45m", VancouverTime.formatCountdown((2 * 60 + 45) * 60_000L))
+    }
+
+    @Test
+    fun waterQualityAvailability_isExclusiveToVancouverArea() {
+        assertTrue(MarineLocation.VANCOUVER_DEFAULT.isVancouverArea)
+
+        val northVan = MarineLocation(
+            name = "North Vancouver",
+            region = "British Columbia",
+            country = "Canada",
+            countryCode = "CA",
+            latitude = 49.3200,
+            longitude = -123.0724,
+            timezoneId = "America/Vancouver",
+        )
+        assertTrue(northVan.isVancouverArea)
+
+        val seattle = MarineLocation.POPULAR_PRESETS.first { it.name == "Seattle" }
+        val victoria = MarineLocation.POPULAR_PRESETS.first { it.name == "Victoria" }
+        val sydney = MarineLocation.POPULAR_PRESETS.first { it.name == "Sydney" }
+        val tokyo = MarineLocation.POPULAR_PRESETS.first { it.name == "Tokyo" }
+
+        assertFalse(seattle.isVancouverArea)
+        assertFalse(victoria.isVancouverArea)
+        assertFalse(sydney.isVancouverArea)
+        assertFalse(tokyo.isVancouverArea)
     }
 }

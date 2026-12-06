@@ -3,14 +3,30 @@
 
     <!-- Navigation -->
     <string name="nav_tides">Tides</string>
+    <string name="nav_weather">Weather</string>
     <string name="nav_uv">UV</string>
     <string name="nav_beaches">Water</string>
+
+    <!-- Weather Screen -->
+    <string name="weather_feels_like">Feels like</string>
+    <string name="weather_sun_arc_title">Sunrise &amp; Sunset</string>
+    <string name="weather_sunrise_label">Sunrise</string>
+    <string name="weather_sunset_label">Sunset</string>
+    <string name="weather_hourly_title">Next 24 Hours</string>
+    <string name="weather_wind_title">Wind &amp; Gusts</string>
+    <string name="weather_gusts_prefix">Gusts</string>
+    <string name="weather_precip_title">Rain Chance</string>
+    <string name="weather_humidity_title">Humidity</string>
+    <string name="weather_pressure_title">Pressure</string>
+    <string name="weather_7day_title">7-Day Forecast</string>
+    <string name="weather_empty_message">Connect to load live weather and sunrise/sunset forecasts.</string>
 
     <!-- Common / Top Bar / Settings -->
     <string name="station_label">Point Atkinson · 07795</string>
     <string name="region_label">Vancouver, BC</string>
     <string name="action_refresh">Refresh marine data</string>
     <string name="action_preferences">Units and appearance</string>
+    <string name="action_change_location">Change location</string>
     <string name="offline_cached_badge">Offline · Cached</string>
     <string name="syncing_badge">Syncing</string>
     <string name="preferences_title">Display &amp; Units</string>
@@ -24,6 +40,16 @@
     <string name="vancouver_time_prefix">Vancouver</string>
     <string name="error_retry">Retry</string>
 
+    <!-- Location Picker -->
+    <string name="location_picker_title">Choose Location</string>
+    <string name="location_search_placeholder">Search any city or coastline…</string>
+    <string name="location_use_current">Use Current Location</string>
+    <string name="location_use_current_sub">Detect nearby tides and local UV</string>
+    <string name="location_results_header">Search Results</string>
+    <string name="location_popular_header">Popular Coastal Locations</string>
+    <string name="location_no_results">No matching locations found.</string>
+    <string name="location_vch_badge">Water Quality</string>
+
     <!-- Tides Screen -->
     <string name="tide_status_rising">Rising</string>
     <string name="tide_status_falling">Falling</string>
@@ -34,7 +60,10 @@
     <string name="tide_daylight_label">Daylight</string>
     <string name="tide_chart_title">48-Hour Tide Curve</string>
     <string name="tide_chart_scrub_hint">Drag chart to inspect</string>
-    <string name="tide_empty_message">Connect to load live Point Atkinson tide predictions.</string>
+    <string name="tide_empty_message">Connect to load live tide predictions.</string>
+    <string name="tide_inland_title">No Ocean Tides Here</string>
+    <string name="tide_inland_message">This location is inland with no nearby tidal station. Switch to a coastal location for tides, or check the UV tab for local solar conditions.</string>
+    <string name="tide_inland_choose_coast">Choose a Coastal Location</string>
     <string name="cd_tide_hero_bg">Pacific ocean surface waves</string>
 
     <!-- UV Screen -->
@@ -46,7 +75,7 @@
     <string name="uv_chart_title">Daylight UV Curve</string>
     <string name="uv_chart_scrub_hint">Drag curve for hourly UV</string>
     <string name="uv_low_night_safe">Minimal UV — safe without protection</string>
-    <string name="uv_empty_message">Connect to load live Vancouver UV and cloud forecasts.</string>
+    <string name="uv_empty_message">Connect to load live UV and cloud forecasts.</string>
     <string name="cd_uv_hero_bg">Pacific coastal sky and sunlight</string>
 
     <!-- Water Quality / Beaches Screen -->

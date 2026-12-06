@@ -9,17 +9,22 @@ import androidx.room.RoomDatabase
     entities = [
         TidePointEntity::class,
         TideExtremeEntity::class,
+        TideStationMetaEntity::class,
         MarineContextEntity::class,
         UvHourlyEntity::class,
+        WeatherCurrentEntity::class,
+        WeatherHourlyEntity::class,
+        WeatherDailyEntity::class,
         BeachWaterEntity::class,
         SyncMetadataEntity::class,
     ],
-    version = 1,
+    version = 3,
     exportSchema = false,
 )
 abstract class TidewayDatabase : RoomDatabase() {
     abstract fun tideDao(): TideDao
     abstract fun uvDao(): UvDao
+    abstract fun weatherDao(): WeatherDao
     abstract fun beachWaterDao(): BeachWaterDao
     abstract fun syncMetadataDao(): SyncMetadataDao
 

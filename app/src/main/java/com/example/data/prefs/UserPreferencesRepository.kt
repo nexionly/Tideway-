@@ -3,10 +3,12 @@ package com.example.data.prefs
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.util.FitzpatrickSkinType
+import com.example.util.MarineLocation
 import com.example.util.ThemePreference
 import com.example.util.UnitSystem
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +22,7 @@ data class UserPreferences(
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
     val skinType: FitzpatrickSkinType = FitzpatrickSkinType.TYPE_2,
     val selectedBeachId: String = "kitsilano",
+    val location: MarineLocation = MarineLocation.VANCOUVER_DEFAULT,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -29,9 +32,35 @@ class UserPreferencesRepository(private val context: Context) {
         val SKIN_TYPE = stringPreferencesKey("skin_type")
         val SELECTED_BEACH_ID = stringPreferencesKey("selected_beach_id")
         val DFO_STATION_UUID = stringPreferencesKey("dfo_station_uuid_07795")
+
+        val LOC_NAME = stringPreferencesKey("loc_name")
+        val LOC_REGION = stringPreferencesKey("loc_region")
+        val LOC_COUNTRY = stringPreferencesKey("loc_country")
+        val LOC_COUNTRY_CODE = stringPreferencesKey("loc_country_code")
+        val LOC_LAT = doublePreferencesKey("loc_lat")
+        val LOC_LON = doublePreferencesKey("loc_lon")
+        val LOC_TIMEZONE = stringPreferencesKey("loc_timezone")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.tidewayDataStore.data.map { prefs ->
+        val defaultLoc = MarineLocation.VANCOUVER_DEFAULT
+        val savedName = prefs[Keys.LOC_NAME]
+        val savedLat = prefs[Keys.LOC_LAT]
+        val savedLon = prefs[Keys.LOC_LON]
+        val location = if (savedName != null && savedLat != null && savedLon != null) {
+            MarineLocation(
+                name = savedName,
+                region = prefs[Keys.LOC_REGION].orEmpty(),
+                country = prefs[Keys.LOC_COUNTRY].orEmpty(),
+                countryCode = prefs[Keys.LOC_COUNTRY_CODE].orEmpty(),
+                latitude = savedLat,
+                longitude = savedLon,
+                timezoneId = prefs[Keys.LOC_TIMEZONE] ?: "UTC",
+            )
+        } else {
+            defaultLoc
+        }
+
         UserPreferences(
             unitSystem = prefs[Keys.UNIT_SYSTEM]?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() }
                 ?: UnitSystem.METRIC,
@@ -40,6 +69,7 @@ class UserPreferencesRepository(private val context: Context) {
             skinType = prefs[Keys.SKIN_TYPE]?.let { runCatching { FitzpatrickSkinType.valueOf(it) }.getOrNull() }
                 ?: FitzpatrickSkinType.TYPE_2,
             selectedBeachId = prefs[Keys.SELECTED_BEACH_ID] ?: "kitsilano",
+            location = location,
         )
     }
 
@@ -57,6 +87,18 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setSelectedBeachId(beachId: String) {
         context.tidewayDataStore.edit { it[Keys.SELECTED_BEACH_ID] = beachId }
+    }
+
+    suspend fun setLocation(location: MarineLocation) {
+        context.tidewayDataStore.edit {
+            it[Keys.LOC_NAME] = location.name
+            it[Keys.LOC_REGION] = location.region
+            it[Keys.LOC_COUNTRY] = location.country
+            it[Keys.LOC_COUNTRY_CODE] = location.countryCode
+            it[Keys.LOC_LAT] = location.latitude
+            it[Keys.LOC_LON] = location.longitude
+            it[Keys.LOC_TIMEZONE] = location.timezoneId
+        }
     }
 
     suspend fun getCachedStationUuid(): String? {

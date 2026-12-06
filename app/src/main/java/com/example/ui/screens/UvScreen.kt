@@ -66,6 +66,8 @@ fun UvScreen(
     val tokens = TidewayThemeTokens.colors
     val selectedSkin = uiState.preferences.skinType
     val unitSystem = uiState.preferences.unitSystem
+    val location = uiState.activeLocation
+    val targetZone = location.timeZone
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshingUv,
@@ -76,6 +78,7 @@ fun UvScreen(
     ) {
         if (snapshot == null) {
             UvEmptyState(
+                locationName = location.name,
                 isLoading = uiState.isRefreshingUv,
                 error = uiState.uvError,
                 onRetry = onRefresh,
@@ -103,7 +106,7 @@ fun UvScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = stringResource(R.string.region_label),
+                                text = location.shortLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = tokens.heroTextSecondary,
                             )
@@ -137,7 +140,9 @@ fun UvScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        val peakTimeText = snapshot.peakTimeEpochMs?.let { VancouverTime.formatTime12h(it) } ?: "Midday"
+                        val peakTimeText = snapshot.peakTimeEpochMs?.let {
+                            VancouverTime.formatTime12h(it, targetZone)
+                        } ?: "Midday"
                         Text(
                             text = "${stringResource(R.string.uv_peak_label)} ${String.format(Locale.US, "%.1f", snapshot.peakUvToday)} · $peakTimeText",
                             style = MaterialTheme.typography.titleMedium,
@@ -212,8 +217,8 @@ fun UvScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.height(10.dp))
-                            val rise = snapshot.sunriseEpochMs?.let { VancouverTime.formatTime12h(it) } ?: "—"
-                            val set = snapshot.sunsetEpochMs?.let { VancouverTime.formatTime12h(it) } ?: "—"
+                            val rise = snapshot.sunriseEpochMs?.let { VancouverTime.formatTime12h(it, targetZone) } ?: "—"
+                            val set = snapshot.sunsetEpochMs?.let { VancouverTime.formatTime12h(it, targetZone) } ?: "—"
                             Text(
                                 text = rise,
                                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -341,6 +346,7 @@ fun UvScreen(
                         InteractiveUvChart(
                             points = snapshot.daylightCurve,
                             nowEpochMs = uiState.nowEpochMs,
+                            targetZone = targetZone,
                         )
                     }
                 }
@@ -352,6 +358,8 @@ fun UvScreen(
                         lastSyncedMs = uiState.uvLastSyncedMs,
                         errorMessage = uiState.uvError,
                         onRetry = onRefresh,
+                        locationName = location.name,
+                        targetZone = targetZone,
                     )
                 }
             }
@@ -361,6 +369,7 @@ fun UvScreen(
 
 @Composable
 private fun UvEmptyState(
+    locationName: String,
     isLoading: Boolean,
     error: String?,
     onRetry: () -> Unit,
@@ -378,7 +387,7 @@ private fun UvEmptyState(
             if (isLoading) {
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 Text(
-                    text = "Loading live Vancouver UV index…",
+                    text = "Loading $locationName UV index…",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
