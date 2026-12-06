@@ -301,6 +301,7 @@ fun MarineSwellCard(
     val primaryPeriod = marineContext.swellPeriodSec ?: marineContext.wavePeriodSec
     val primaryDir = marineContext.swellDirectionDeg ?: marineContext.waveDirectionDeg
     val seaTempC = marineContext.seaSurfaceTempC
+    val waterTempSource = marineContext.waterTempSource
 
     if (primaryWaveM == null && seaTempC == null) return
 
@@ -310,6 +311,14 @@ fun MarineSwellCard(
         primaryPeriod >= 11.0 -> stringResource(R.string.swell_quality_ground)
         primaryPeriod >= 7.0 -> stringResource(R.string.swell_quality_mid)
         else -> stringResource(R.string.swell_quality_wind)
+    }
+    val tempBand = seaTempC?.let {
+        when {
+            it < 10.0 -> stringResource(R.string.sea_temp_cold)
+            it < 16.0 -> stringResource(R.string.sea_temp_brisk)
+            it < 22.0 -> stringResource(R.string.sea_temp_mild)
+            else -> stringResource(R.string.sea_temp_warm)
+        }
     }
 
     BentoMetricTile(modifier = modifier.testTag("marine_swell_card")) {
@@ -323,9 +332,9 @@ fun MarineSwellCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Waves,
+                    imageVector = if (primaryWaveM == null) Icons.Rounded.Thermostat else Icons.Rounded.Waves,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = if (primaryWaveM == null) tokens.waterSafe else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
@@ -334,130 +343,186 @@ fun MarineSwellCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            if (periodQuality != null) {
+            val headerBadge = periodQuality ?: waterTempSource
+            if (headerBadge != null) {
                 StatusPill(
-                    text = periodQuality,
-                    accentColor = tokens.chartAccent,
+                    text = headerBadge,
+                    accentColor = if (periodQuality != null) tokens.chartAccent else tokens.waterSafe,
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            // Swell height & wave period
-            Column(modifier = Modifier.weight(1.1f)) {
-                Text(
-                    text = stringResource(R.string.swell_height_label),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = primaryWaveM?.let { UnitFormatters.formatWaveHeight(it, unitSystem) } ?: "—",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                val periodText = primaryPeriod?.let { "${it.roundToInt()}s period" }
-                if (periodText != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = periodText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-
-            // Swell direction
-            Column(
-                modifier = Modifier.weight(0.95f),
-                horizontalAlignment = Alignment.CenterHorizontally,
+        if (primaryWaveM == null && seaTempC != null) {
+            // Sheltered bay / coastal inlet with live water temp but no open-ocean swell
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
             ) {
-                Text(
-                    text = stringResource(R.string.swell_direction_label),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                if (primaryDir != null) {
+                Column {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Navigation,
+                            imageVector = Icons.Rounded.Thermostat,
                             contentDescription = null,
-                            tint = tokens.chartSecondary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .rotate(((primaryDir + 180) % 360).toFloat()),
+                            tint = tokens.waterSafe,
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = UnitFormatters.formatCompassDirection(primaryDir),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            text = stringResource(R.string.swell_sea_temp_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${((primaryDir % 360) + 360) % 360}°",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = UnitFormatters.formatTemperature(seaTempC, unitSystem),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("marine_card_water_temp"),
                     )
-                } else {
-                    Text(
-                        text = "—",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    if (tempBand != null) {
+                        Text(
+                            text = tempBand,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                            color = tokens.waterSafe,
+                        )
+                    }
+                    if (waterTempSource != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = waterTempSource,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
-
-            // Sea surface temperature
-            Column(
-                modifier = Modifier.weight(1.05f),
-                horizontalAlignment = Alignment.End,
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Thermostat,
-                        contentDescription = null,
-                        tint = tokens.waterSafe,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.swell_sea_temp_label),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = seaTempC?.let { UnitFormatters.formatTemperature(it, unitSystem) } ?: "—",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                if (seaTempC != null) {
-                    val tempBand = when {
-                        seaTempC < 10.0 -> stringResource(R.string.sea_temp_cold)
-                        seaTempC < 16.0 -> stringResource(R.string.sea_temp_brisk)
-                        seaTempC < 22.0 -> stringResource(R.string.sea_temp_mild)
-                        else -> stringResource(R.string.sea_temp_warm)
+                // Leading metric: Water Temperature + source
+                Column(modifier = Modifier.weight(1.15f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Thermostat,
+                            contentDescription = null,
+                            tint = tokens.waterSafe,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.swell_sea_temp_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = tempBand,
+                        text = seaTempC?.let { UnitFormatters.formatTemperature(it, unitSystem) } ?: "—",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.testTag("marine_card_water_temp"),
+                    )
+                    if (tempBand != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = tempBand,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tokens.waterSafe,
+                        )
+                    }
+                    if (waterTempSource != null) {
+                        Spacer(modifier = Modifier.height(1.dp))
+                        Text(
+                            text = waterTempSource,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Swell height & wave period
+                Column(
+                    modifier = Modifier.weight(1.0f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.swell_height_label),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = primaryWaveM?.let { UnitFormatters.formatWaveHeight(it, unitSystem) } ?: "—",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val periodText = primaryPeriod?.let { "${it.roundToInt()}s period" }
+                    if (periodText != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = periodText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                // Swell direction
+                Column(
+                    modifier = Modifier.weight(0.95f),
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    Text(
+                        text = stringResource(R.string.swell_direction_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (primaryDir != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Navigation,
+                                contentDescription = null,
+                                tint = tokens.chartSecondary,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .rotate(((primaryDir + 180) % 360).toFloat()),
+                            )
+                            Text(
+                                text = UnitFormatters.formatCompassDirection(primaryDir),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${((primaryDir % 360) + 360) % 360}°",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = "—",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

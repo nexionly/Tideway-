@@ -204,6 +204,7 @@ interface OpenMeteoMarineApi {
         @Query("latitude") latitude: Double,
         @Query("longitude") longitude: Double,
         @Query("current") current: String = "sea_surface_temperature,wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period",
+        @Query("cell_selection") cellSelection: String = "sea",
         @Query("timezone") timezone: String = "auto",
     ): OpenMeteoMarineResponse
 

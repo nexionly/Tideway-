@@ -42,6 +42,7 @@ data class MarineContextEntity(
     val swellHeightM: Double? = null,
     val swellPeriodSec: Double? = null,
     val swellDirectionDeg: Int? = null,
+    val waterTempSource: String? = null,
     val updatedAtMs: Long,
 )
 

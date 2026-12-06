@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.remote.NdbcBuoyFetcher
 import com.example.ui.viewmodel.TidewayUiState
 import com.example.util.ConditionsShareHelper
 import com.example.util.FitzpatrickSkinType
@@ -198,5 +199,31 @@ class ExampleUnitTest {
         val summary = ConditionsShareHelper.buildSummaryText(TidewayUiState())
         assertTrue(summary.contains("Tideway · Vancouver, BC"))
         assertTrue(summary.contains("Moon:"))
+    }
+
+    @Test
+    fun ndbcBuoyFetcher_parsesWaterTempAndWavesSkippingMissing() {
+        val sample = """
+            #STN       LAT      LON  YYYY MM DD hh mm WDIR WSPD   GST WVHT  DPD APD MWD   PRES  PTDY  ATMP  WTMP  DEWP  VIS  TIDE
+            #text      deg      deg    yr mo da hr mn degT  m/s   m/s    m  sec sec degT  hPa   hPa  degC  degC  degC  nmi    ft
+            46146   49.340 -123.730  2026 06 15 18 00  290  6.2   8.1  0.6    4  MM  285 1018.4  +0.3  15.2  14.8    MM   MM    MM
+            99999   49.200 -123.100  2026 06 15 18 00   MM   MM    MM   MM   MM  MM   MM 1018.0    MM  16.0    MM    MM   MM    MM
+            46087   48.494 -124.728  2026 06 15 18 00  310  8.0  10.0  1.8   11  MM  295 1016.0    MM  12.1  11.3    MM   MM    MM
+        """.trimIndent()
+
+        val parsed = NdbcBuoyFetcher.parseLatestObs(sample)
+        assertEquals(2, parsed.size)
+
+        val halibutBank = parsed[0]
+        assertEquals("46146", halibutBank.stationId)
+        assertEquals(14.8, halibutBank.waterTempC!!, 0.01)
+        assertEquals(0.6, halibutBank.waveHeightM!!, 0.01)
+        assertEquals(4.0, halibutBank.wavePeriodSec!!, 0.01)
+        assertEquals(285, halibutBank.waveDirectionDeg)
+
+        val neahBay = parsed[1]
+        assertEquals("46087", neahBay.stationId)
+        assertEquals(11.3, neahBay.waterTempC!!, 0.01)
+        assertEquals(1.8, neahBay.waveHeightM!!, 0.01)
     }
 }

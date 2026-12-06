@@ -40,10 +40,10 @@
     <string name="lunar_moonrise_label">Moonrise</string>
     <string name="lunar_moonset_label">Moonset</string>
     <string name="lunar_age_label">Lunar Cycle</string>
-    <string name="swell_card_title">Ocean Swell &amp; Sea Temp</string>
+    <string name="swell_card_title">Water Temp &amp; Ocean Swell</string>
     <string name="swell_height_label">Swell</string>
     <string name="swell_direction_label">Direction</string>
-    <string name="swell_sea_temp_label">Sea Temp</string>
+    <string name="swell_sea_temp_label">Water Temp</string>
     <string name="swell_quality_ground">Groundswell</string>
     <string name="swell_quality_mid">Mid-Period</string>
     <string name="swell_quality_wind">Wind Swell</string>
@@ -95,6 +95,7 @@
     <string name="tide_next_low">Next Low</string>
     <string name="tide_today_range">Today\'s Range</string>
     <string name="tide_wind_label">Coastal Wind</string>
+    <string name="tide_water_temp_prefix">Water</string>
     <string name="tide_daylight_label">Daylight</string>
     <string name="tide_chart_title">48-Hour Tide Curve</string>
     <string name="tide_chart_scrub_hint">Drag chart to inspect</string>

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Height
 import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Water
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.Button
@@ -169,6 +170,24 @@ fun TidesScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = tokens.heroTextPrimary.copy(alpha = 0.92f),
                                 modifier = Modifier.testTag("next_tide_countdown"),
+                            )
+                        }
+
+                        val heroWaterTempC = uiState.marineContext?.seaSurfaceTempC
+                        if (heroWaterTempC != null) {
+                            val tempBand = when {
+                                heroWaterTempC < 10.0 -> stringResource(R.string.sea_temp_cold)
+                                heroWaterTempC < 16.0 -> stringResource(R.string.sea_temp_brisk)
+                                heroWaterTempC < 22.0 -> stringResource(R.string.sea_temp_mild)
+                                else -> stringResource(R.string.sea_temp_warm)
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            StatusPill(
+                                text = "${stringResource(R.string.tide_water_temp_prefix)} ${UnitFormatters.formatTemperature(heroWaterTempC, unitSystem)} · $tempBand",
+                                accentColor = tokens.waterSafe,
+                                icon = Icons.Rounded.Thermostat,
+                                onHeroDark = true,
+                                modifier = Modifier.testTag("tide_hero_water_temp"),
                             )
                         }
                     }

@@ -10,6 +10,7 @@ import com.example.data.local.WeatherCurrentEntity
 import com.example.data.local.WeatherDailyEntity
 import com.example.data.local.WeatherDao
 import com.example.data.local.WeatherHourlyEntity
+import com.example.data.remote.NdbcBuoyFetcher
 import com.example.data.remote.OpenMeteoForecastApi
 import com.example.data.remote.OpenMeteoMarineApi
 import com.example.util.MarineLocation
@@ -17,6 +18,8 @@ import com.example.util.UnitFormatters
 import com.example.util.UvCategory
 import com.example.util.VancouverTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.util.TimeZone
@@ -52,6 +55,7 @@ data class WeatherSnapshot(
 class UvRepository(
     private val openMeteoForecastApi: OpenMeteoForecastApi,
     private val openMeteoMarineApi: OpenMeteoMarineApi,
+    private val ndbcBuoyFetcher: NdbcBuoyFetcher,
     private val uvDao: UvDao,
     private val weatherDao: WeatherDao,
     private val tideDao: TideDao,
@@ -175,14 +179,49 @@ class UvRepository(
             val sunriseIso = dailyDto?.sunrise?.firstOrNull().orEmpty()
             val sunsetIso = dailyDto?.sunset?.firstOrNull().orEmpty()
 
-            // Optional global marine swell & sea surface temp (gracefully null for inland locations)
-            val marineCurrent = runCatching {
-                openMeteoMarineApi.getMarineCurrent(
-                    latitude = location.latitude,
-                    longitude = location.longitude,
-                    timezone = resolvedTzId,
-                ).current
-            }.getOrNull()
+            // Fetch live physical buoy water temp (NOAA NDBC / Environment Canada) and
+            // Open-Meteo Marine sea-snapped conditions concurrently (gracefully null inland)
+            val (marineCurrent, nearestBuoy) = coroutineScope {
+                val marineDeferred = async {
+                    val primary = runCatching {
+                        openMeteoMarineApi.getMarineCurrent(
+                            latitude = location.latitude,
+                            longitude = location.longitude,
+                            timezone = resolvedTzId,
+                            cellSelection = "sea",
+                        ).current
+                    }.getOrNull()
+                    if (primary?.seaSurfaceTemperature != null || !location.isVancouverArea) {
+                        primary
+                    } else {
+                        // English Bay offshore fallback for sheltered inner-harbour Vancouver coordinates
+                        runCatching {
+                            openMeteoMarineApi.getMarineCurrent(
+                                latitude = 49.295,
+                                longitude = -123.225,
+                                timezone = resolvedTzId,
+                                cellSelection = "sea",
+                            ).current
+                        }.getOrNull() ?: primary
+                    }
+                }
+                val buoyDeferred = async {
+                    runCatching {
+                        ndbcBuoyFetcher.findNearestWaterTempBuoy(
+                            latitude = location.latitude,
+                            longitude = location.longitude,
+                        )
+                    }.getOrNull()
+                }
+                marineDeferred.await() to buoyDeferred.await()
+            }
+
+            val resolvedWaterTempC = nearestBuoy?.waterTempC ?: marineCurrent?.seaSurfaceTemperature
+            val resolvedWaterTempSource = when {
+                nearestBuoy?.waterTempC != null -> "Buoy ${nearestBuoy.stationId}"
+                marineCurrent?.seaSurfaceTemperature != null -> "Open-Meteo Marine"
+                else -> null
+            }
 
             tideDao.upsertMarineContext(
                 MarineContextEntity(
@@ -193,10 +232,11 @@ class UvRepository(
                     sunriseIso = sunriseIso,
                     sunsetIso = sunsetIso,
                     timezoneId = resolvedTzId,
-                    seaSurfaceTempC = marineCurrent?.seaSurfaceTemperature,
-                    waveHeightM = marineCurrent?.waveHeight,
-                    wavePeriodSec = marineCurrent?.wavePeriod,
-                    waveDirectionDeg = marineCurrent?.waveDirection,
+                    seaSurfaceTempC = resolvedWaterTempC,
+                    waterTempSource = resolvedWaterTempSource,
+                    waveHeightM = marineCurrent?.waveHeight ?: nearestBuoy?.waveHeightM,
+                    wavePeriodSec = marineCurrent?.wavePeriod ?: nearestBuoy?.wavePeriodSec,
+                    waveDirectionDeg = marineCurrent?.waveDirection ?: nearestBuoy?.waveDirectionDeg,
                     swellHeightM = marineCurrent?.swellWaveHeight,
                     swellPeriodSec = marineCurrent?.swellWavePeriod,
                     swellDirectionDeg = marineCurrent?.swellWaveDirection,

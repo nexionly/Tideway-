@@ -12,6 +12,7 @@ import com.example.data.local.TidewayDatabase
 import com.example.data.prefs.UserPreferences
 import com.example.data.prefs.UserPreferencesRepository
 import com.example.data.remote.MarineNetworkModule
+import com.example.data.remote.NdbcBuoyFetcher
 import com.example.data.remote.VchPortalFetcher
 import com.example.data.repository.LocationSearchRepository
 import com.example.data.repository.TideRepository
@@ -62,6 +63,7 @@ class AppContainer(context: Context) {
     val uvRepository: UvRepository = UvRepository(
         openMeteoForecastApi = MarineNetworkModule.openMeteoForecastApi,
         openMeteoMarineApi = MarineNetworkModule.openMeteoMarineApi,
+        ndbcBuoyFetcher = NdbcBuoyFetcher(MarineNetworkModule.okHttpClient),
         uvDao = database.uvDao(),
         weatherDao = database.weatherDao(),
         tideDao = database.tideDao(),

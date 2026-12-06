@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         BeachWaterEntity::class,
         SyncMetadataEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class TidewayDatabase : RoomDatabase() {
