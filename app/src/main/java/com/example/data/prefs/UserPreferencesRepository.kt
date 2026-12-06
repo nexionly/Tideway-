@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.util.FitzpatrickSkinType
 import com.example.util.MarineLocation
+import com.example.util.NavSection
 import com.example.util.ThemePreference
 import com.example.util.UnitSystem
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ data class UserPreferences(
     val skinType: FitzpatrickSkinType = FitzpatrickSkinType.TYPE_2,
     val selectedBeachId: String = "kitsilano",
     val location: MarineLocation = MarineLocation.VANCOUVER_DEFAULT,
+    val navOrder: List<NavSection> = NavSection.DEFAULT_ORDER,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -31,6 +33,7 @@ class UserPreferencesRepository(private val context: Context) {
         val THEME_PREFERENCE = stringPreferencesKey("theme_preference")
         val SKIN_TYPE = stringPreferencesKey("skin_type")
         val SELECTED_BEACH_ID = stringPreferencesKey("selected_beach_id")
+        val NAV_ORDER = stringPreferencesKey("nav_order")
         val DFO_STATION_UUID = stringPreferencesKey("dfo_station_uuid_07795")
 
         val LOC_NAME = stringPreferencesKey("loc_name")
@@ -70,6 +73,7 @@ class UserPreferencesRepository(private val context: Context) {
                 ?: FitzpatrickSkinType.TYPE_2,
             selectedBeachId = prefs[Keys.SELECTED_BEACH_ID] ?: "kitsilano",
             location = location,
+            navOrder = NavSection.parseOrder(prefs[Keys.NAV_ORDER]),
         )
     }
 
@@ -87,6 +91,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setSelectedBeachId(beachId: String) {
         context.tidewayDataStore.edit { it[Keys.SELECTED_BEACH_ID] = beachId }
+    }
+
+    suspend fun setNavOrder(order: List<NavSection>) {
+        context.tidewayDataStore.edit { it[Keys.NAV_ORDER] = NavSection.serializeOrder(order) }
     }
 
     suspend fun setLocation(location: MarineLocation) {

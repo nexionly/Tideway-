@@ -74,6 +74,7 @@ import com.example.ui.screens.WeatherScreen
 import com.example.ui.theme.TidewayThemeTokens
 import com.example.ui.viewmodel.TidewayUiState
 import com.example.ui.viewmodel.TidewayViewModel
+import com.example.util.NavSection
 
 const val ROUTE_TIDES = "tides"
 const val ROUTE_WEATHER = "weather"
@@ -81,6 +82,7 @@ const val ROUTE_UV = "uv"
 const val ROUTE_WATER = "water"
 
 private data class MarineTab(
+    val section: NavSection,
     val route: String,
     val labelRes: Int,
     val selectedIcon: ImageVector,
@@ -88,8 +90,9 @@ private data class MarineTab(
     val testTag: String,
 )
 
-private val allMarineTabs = listOf(
+private val marineTabBySection: Map<NavSection, MarineTab> = listOf(
     MarineTab(
+        section = NavSection.TIDES,
         route = ROUTE_TIDES,
         labelRes = R.string.nav_tides,
         selectedIcon = Icons.Rounded.Waves,
@@ -97,6 +100,7 @@ private val allMarineTabs = listOf(
         testTag = "nav_tab_tides",
     ),
     MarineTab(
+        section = NavSection.WEATHER,
         route = ROUTE_WEATHER,
         labelRes = R.string.nav_weather,
         selectedIcon = Icons.Rounded.Cloud,
@@ -104,6 +108,7 @@ private val allMarineTabs = listOf(
         testTag = "nav_tab_weather",
     ),
     MarineTab(
+        section = NavSection.UV,
         route = ROUTE_UV,
         labelRes = R.string.nav_uv,
         selectedIcon = Icons.Rounded.WbSunny,
@@ -111,13 +116,14 @@ private val allMarineTabs = listOf(
         testTag = "nav_tab_uv",
     ),
     MarineTab(
+        section = NavSection.WATER,
         route = ROUTE_WATER,
         labelRes = R.string.nav_beaches,
         selectedIcon = Icons.Rounded.BeachAccess,
         unselectedIcon = Icons.Outlined.BeachAccess,
         testTag = "nav_tab_water",
     ),
-)
+).associateBy { it.section }
 
 @Composable
 fun TidewayApp(
@@ -131,19 +137,18 @@ fun TidewayApp(
     var showPreferencesSheet by remember { mutableStateOf(false) }
     var showLocationSheet by remember { mutableStateOf(false) }
 
-    // Water Quality tab is exclusively shown when the active location is in Metro Vancouver
-    val visibleTabs = remember(uiState.isWaterQualityAvailable) {
-        if (uiState.isWaterQualityAvailable) {
-            allMarineTabs
-        } else {
-            allMarineTabs.filterNot { it.route == ROUTE_WATER }
-        }
+    // Respect the user's custom tab order while keeping Water Quality exclusive to Metro Vancouver
+    val visibleTabs = remember(uiState.preferences.navOrder, uiState.isWaterQualityAvailable) {
+        uiState.preferences.navOrder
+            .filter { uiState.isWaterQualityAvailable || it != NavSection.WATER }
+            .mapNotNull { marineTabBySection[it] }
     }
 
-    // Automatically return to Tides if user switches to a non-Vancouver location while on the Water tab
+    // Automatically leave Water tab if user switches to a non-Vancouver location
     LaunchedEffect(uiState.isWaterQualityAvailable, currentRoute) {
         if (!uiState.isWaterQualityAvailable && currentRoute == ROUTE_WATER) {
-            navController.navigate(ROUTE_TIDES) {
+            val fallbackRoute = visibleTabs.firstOrNull()?.route ?: ROUTE_TIDES
+            navController.navigate(fallbackRoute) {
                 popUpTo(navController.graph.findStartDestination().id) {
                     inclusive = false
                 }
@@ -327,8 +332,13 @@ fun TidewayApp(
         PreferencesBottomSheet(
             unitSystem = uiState.preferences.unitSystem,
             themePreference = uiState.preferences.themePreference,
+            visibleNavSections = visibleTabs.map { it.section },
+            isDefaultNavOrder = uiState.preferences.navOrder == NavSection.DEFAULT_ORDER,
             onSelectUnitSystem = viewModel::setUnitSystem,
             onSelectTheme = viewModel::setThemePreference,
+            onMoveNavSection = viewModel::moveNavSection,
+            onReorderNavSections = viewModel::reorderVisibleNavSections,
+            onResetNavOrder = viewModel::resetNavOrder,
             onDismiss = { showPreferencesSheet = false },
         )
     }

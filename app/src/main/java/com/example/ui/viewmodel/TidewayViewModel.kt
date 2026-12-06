@@ -22,6 +22,7 @@ import com.example.data.repository.WaterQualityRepository
 import com.example.data.repository.WeatherSnapshot
 import com.example.util.FitzpatrickSkinType
 import com.example.util.MarineLocation
+import com.example.util.NavSection
 import com.example.util.ThemePreference
 import com.example.util.UnitSystem
 import com.example.util.VancouverTime
@@ -518,6 +519,40 @@ class TidewayViewModel(
     fun setSkinType(skinType: FitzpatrickSkinType) {
         viewModelScope.launch {
             prefsRepo.setSkinType(skinType)
+        }
+    }
+
+    fun moveNavSection(section: NavSection, delta: Int) {
+        viewModelScope.launch {
+            val state = uiState.value
+            val visible = if (state.isWaterQualityAvailable) {
+                NavSection.DEFAULT_ORDER.toSet()
+            } else {
+                NavSection.DEFAULT_ORDER.filterNot { it == NavSection.WATER }.toSet()
+            }
+            val updated = NavSection.moveSection(
+                order = state.preferences.navOrder,
+                section = section,
+                delta = delta,
+                visibleSections = visible,
+            )
+            prefsRepo.setNavOrder(updated)
+        }
+    }
+
+    fun reorderVisibleNavSections(reorderedVisible: List<NavSection>) {
+        viewModelScope.launch {
+            val updated = NavSection.applyVisibleOrder(
+                fullOrder = uiState.value.preferences.navOrder,
+                reorderedVisible = reorderedVisible,
+            )
+            prefsRepo.setNavOrder(updated)
+        }
+    }
+
+    fun resetNavOrder() {
+        viewModelScope.launch {
+            prefsRepo.setNavOrder(NavSection.DEFAULT_ORDER)
         }
     }
 

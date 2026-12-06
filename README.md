@@ -78,7 +78,8 @@ Designed for swimmers, paddlers, beachgoers, and coastal commuters, Tideway rend
 
 ### Adaptive & Native Polish
 - **Pacific Coastal Adaptive Theme**: Custom Light (*Coastal Fog*) and Dark (*Deep Ocean Slate*) palettes with System/Light/Dark switching.
-- **Instant Unit Conversion**: Toggle seamlessly between Metric (`m`, `°C`, `km/h`) and Imperial (`ft`, `°F`, `mph`) across all cards and chart axes.
+- **Instant Unit Conversion**: Toggle seamlessly between Metric (`m`, `°C`, `km/h`, `hPa`) and Imperial (`ft`, `°F`, `mph`, `inHg`) across all cards and chart axes.
+- **Customizable Bottom Menu**: Drag-and-drop or tap arrows in **Display & Units** to reorder your bottom navigation tabs in any order.
 - **Responsive Form Factors**: Bottom `NavigationBar` on phones and `NavigationRail` with centered max-width content on tablets and foldables.
 
 ---
@@ -143,7 +144,8 @@ Offline-First Repositories (TideRepository · UvRepository · WaterQualityReposi
 
 This repository includes a ready-to-use GitHub Actions workflow ([`.github/workflows/release-apk.yml`](.github/workflows/release-apk.yml)) that tests, builds, and publishes an installable `.apk` directly to **GitHub Releases**:
 
-- **Push a version tag** (e.g., `git tag v1.0.0 && git push origin v1.0.0`), **or**
+- **Push / publish to `main` (or `master`)**: Automatically runs tests, builds the APK, and publishes a new latest release (`v1.0.<run_number>`).
+- **Push a custom version tag** (e.g., `git tag v1.2.0 && git push origin v1.2.0`), **or**
 - Open the **Actions** tab on GitHub, select **Build & Release Android APK**, and click **Run workflow**.
 
 By default it builds immediately with zero secrets required. To sign official release builds instead, add three repository secrets under **Settings → Secrets and variables → Actions**:

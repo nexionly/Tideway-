@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,37 +20,60 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BeachAccess
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.SettingsBrightness
 import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.ui.theme.TidewayThemeTokens
+import com.example.util.NavSection
 import com.example.util.ThemePreference
 import com.example.util.UnitSystem
 import com.example.util.VancouverTime
@@ -264,8 +288,13 @@ fun VancouverFooter(
 fun PreferencesBottomSheet(
     unitSystem: UnitSystem,
     themePreference: ThemePreference,
+    visibleNavSections: List<NavSection>,
+    isDefaultNavOrder: Boolean,
     onSelectUnitSystem: (UnitSystem) -> Unit,
     onSelectTheme: (ThemePreference) -> Unit,
+    onMoveNavSection: (NavSection, Int) -> Unit,
+    onReorderNavSections: (List<NavSection>) -> Unit,
+    onResetNavOrder: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -278,10 +307,11 @@ fun PreferencesBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Text(
                 text = stringResource(R.string.preferences_title),
@@ -361,8 +391,262 @@ fun PreferencesBottomSheet(
                     )
                 }
             }
+
+            // Bottom menu order customization
+            NavOrderSection(
+                visibleNavSections = visibleNavSections,
+                isDefaultNavOrder = isDefaultNavOrder,
+                onMoveNavSection = onMoveNavSection,
+                onReorderNavSections = onReorderNavSections,
+                onResetNavOrder = onResetNavOrder,
+            )
         }
     }
+}
+
+@Composable
+private fun NavOrderSection(
+    visibleNavSections: List<NavSection>,
+    isDefaultNavOrder: Boolean,
+    onMoveNavSection: (NavSection, Int) -> Unit,
+    onReorderNavSections: (List<NavSection>) -> Unit,
+    onResetNavOrder: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val rowHeight = 56.dp
+    val rowSpacing = 8.dp
+    val rowStepPx = with(density) { (rowHeight + rowSpacing).toPx() }
+
+    var localOrder by remember(visibleNavSections) { mutableStateOf(visibleNavSections) }
+    var draggingSection by remember { mutableStateOf<NavSection?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.nav_order_section_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.nav_order_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                )
+            }
+            if (!isDefaultNavOrder) {
+                TextButton(
+                    onClick = onResetNavOrder,
+                    modifier = Modifier.testTag("nav_order_reset_button"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.nav_order_reset),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
+            localOrder.forEachIndexed { index, section ->
+                val isDragging = draggingSection == section
+                val label = stringResource(section.labelRes())
+                val icon = section.iconVector()
+                val shape = RoundedCornerShape(16.dp)
+                val tokens = TidewayThemeTokens.colors
+
+                Surface(
+                    shape = shape,
+                    color = if (isDragging) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                    border = BorderStroke(
+                        width = if (isDragging) 1.5.dp else 1.dp,
+                        color = if (isDragging) MaterialTheme.colorScheme.primary else tokens.cardBorder,
+                    ),
+                    shadowElevation = if (isDragging) 6.dp else 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(rowHeight)
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (isDragging) dragOffsetY else 0f
+                            scaleX = if (isDragging) 1.02f else 1f
+                            scaleY = if (isDragging) 1.02f else 1f
+                        }
+                        .testTag("nav_order_row_${section.route}"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 4.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Drag handle (48dp touch target)
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .pointerInput(section) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            draggingSection = section
+                                            dragOffsetY = 0f
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onVerticalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffsetY += dragAmount
+                                            val currentIdx = localOrder.indexOf(section)
+                                            if (currentIdx != -1) {
+                                                if (dragOffsetY > rowStepPx * 0.55f && currentIdx < localOrder.lastIndex) {
+                                                    val mutable = localOrder.toMutableList()
+                                                    val swapped = mutable[currentIdx + 1]
+                                                    mutable[currentIdx + 1] = section
+                                                    mutable[currentIdx] = swapped
+                                                    localOrder = mutable
+                                                    dragOffsetY -= rowStepPx
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                } else if (dragOffsetY < -rowStepPx * 0.55f && currentIdx > 0) {
+                                                    val mutable = localOrder.toMutableList()
+                                                    val swapped = mutable[currentIdx - 1]
+                                                    mutable[currentIdx - 1] = section
+                                                    mutable[currentIdx] = swapped
+                                                    localOrder = mutable
+                                                    dragOffsetY += rowStepPx
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            val finalOrder = localOrder
+                                            draggingSection = null
+                                            dragOffsetY = 0f
+                                            onReorderNavSections(finalOrder)
+                                        },
+                                        onDragCancel = {
+                                            draggingSection = null
+                                            dragOffsetY = 0f
+                                            localOrder = visibleNavSections
+                                        },
+                                    )
+                                }
+                                .testTag("nav_order_drag_${section.route}"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DragHandle,
+                                contentDescription = stringResource(R.string.cd_drag_tab_handle, label),
+                                tint = if (isDragging) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+
+                        // Position badge + icon + section label
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "${index + 1}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isDragging) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isDragging) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+
+                        // Accessible Move Up / Move Down buttons (48dp touch targets)
+                        IconButton(
+                            onClick = { onMoveNavSection(section, -1) },
+                            enabled = index > 0,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("nav_order_up_${section.route}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowUp,
+                                contentDescription = stringResource(R.string.cd_move_tab_up, label),
+                                tint = if (index > 0) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                },
+                            )
+                        }
+                        IconButton(
+                            onClick = { onMoveNavSection(section, +1) },
+                            enabled = index < localOrder.lastIndex,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("nav_order_down_${section.route}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = stringResource(R.string.cd_move_tab_down, label),
+                                tint = if (index < localOrder.lastIndex) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun NavSection.labelRes(): Int = when (this) {
+    NavSection.TIDES -> R.string.nav_tides
+    NavSection.WEATHER -> R.string.nav_weather
+    NavSection.UV -> R.string.nav_uv
+    NavSection.WATER -> R.string.nav_beaches
+}
+
+private fun NavSection.iconVector(): ImageVector = when (this) {
+    NavSection.TIDES -> Icons.Rounded.Waves
+    NavSection.WEATHER -> Icons.Rounded.Cloud
+    NavSection.UV -> Icons.Rounded.WbSunny
+    NavSection.WATER -> Icons.Rounded.BeachAccess
 }
 
 @Composable

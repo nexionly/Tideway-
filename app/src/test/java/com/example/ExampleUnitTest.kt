@@ -2,6 +2,7 @@ package com.example
 
 import com.example.util.FitzpatrickSkinType
 import com.example.util.MarineLocation
+import com.example.util.NavSection
 import com.example.util.UnitFormatters
 import com.example.util.UnitSystem
 import com.example.util.UvCategory
@@ -39,6 +40,36 @@ class ExampleUnitTest {
         assertEquals("Coastal Fog", WeatherCodeMapper.describe(45).label)
         assertEquals("Rain", WeatherCodeMapper.describe(63).label)
         assertEquals("Thunderstorm", WeatherCodeMapper.describe(95).label)
+    }
+
+    @Test
+    fun navSection_reorderingAndSerializationPreserveHiddenSections() {
+        assertEquals(NavSection.DEFAULT_ORDER, NavSection.parseOrder(null))
+        assertEquals(
+            listOf(NavSection.WEATHER, NavSection.UV, NavSection.TIDES, NavSection.WATER),
+            NavSection.parseOrder("weather,uv"),
+        )
+
+        val serialized = NavSection.serializeOrder(listOf(NavSection.UV, NavSection.TIDES))
+        assertEquals("uv,tides,weather,water", serialized)
+
+        // When Water is hidden (outside Vancouver), moving UV earlier skips over Water cleanly
+        val initial = listOf(NavSection.TIDES, NavSection.WATER, NavSection.UV, NavSection.WEATHER)
+        val nonVancouverVisible = setOf(NavSection.TIDES, NavSection.UV, NavSection.WEATHER)
+        val moved = NavSection.moveSection(initial, NavSection.UV, delta = -1, visibleSections = nonVancouverVisible)
+        assertEquals(
+            listOf(NavSection.UV, NavSection.WATER, NavSection.TIDES, NavSection.WEATHER),
+            moved,
+        )
+
+        val reordered = NavSection.applyVisibleOrder(
+            fullOrder = initial,
+            reorderedVisible = listOf(NavSection.WEATHER, NavSection.UV, NavSection.TIDES),
+        )
+        assertEquals(
+            listOf(NavSection.WEATHER, NavSection.WATER, NavSection.UV, NavSection.TIDES),
+            reordered,
+        )
     }
 
     @Test

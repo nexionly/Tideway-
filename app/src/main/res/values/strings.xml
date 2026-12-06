@@ -37,6 +37,12 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Coastal Light</string>
     <string name="theme_dark">Ocean Dark</string>
+    <string name="nav_order_section_label">Bottom Menu Order</string>
+    <string name="nav_order_hint">Drag or use arrows to arrange your tabs</string>
+    <string name="nav_order_reset">Reset</string>
+    <string name="cd_move_tab_up">Move %1$s earlier</string>
+    <string name="cd_move_tab_down">Move %1$s later</string>
+    <string name="cd_drag_tab_handle">Drag to reorder %1$s</string>
     <string name="vancouver_time_prefix">Vancouver</string>
     <string name="error_retry">Retry</string>
 
