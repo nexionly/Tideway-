@@ -56,11 +56,14 @@ import com.example.R
 import com.example.data.local.WeatherDailyEntity
 import com.example.data.local.WeatherHourlyEntity
 import com.example.ui.components.BentoMetricTile
-import com.example.ui.components.HeroCoastalCard
+import com.example.ui.components.MoonPhaseCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.VancouverFooter
+import com.example.ui.components.WeatherHeroCard
+import com.example.ui.components.weatherSceneAccentColor
 import com.example.ui.theme.TidewayThemeTokens
 import com.example.ui.viewmodel.TidewayUiState
+import com.example.util.LunarAstronomy
 import com.example.util.UnitFormatters
 import com.example.util.UnitSystem
 import com.example.util.VancouverTime
@@ -101,19 +104,26 @@ fun WeatherScreen(
         } else {
             val current = snapshot.current
             val condition = WeatherCodeMapper.describe(current.weatherCode, current.isDay)
-            val accentColor = if (current.isDay) tokens.chartAccent else tokens.chartSecondary
+            val weatherScene = WeatherCodeMapper.resolveScene(
+                weatherCode = current.weatherCode,
+                isDay = current.isDay,
+                tempC = current.tempC,
+                cloudCoverPct = current.cloudCoverPct,
+            )
+            val thermalTone = WeatherCodeMapper.resolveThermalTone(current.tempC)
+            val accentColor = weatherSceneAccentColor(weatherScene, thermalTone)
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // 1. Primary Weather Hero Card
+                // 1. Primary Weather Hero Card (dynamic imagery for condition + temperature)
                 item(key = "weather_hero") {
-                    HeroCoastalCard(
-                        backgroundImageRes = R.drawable.img_hero_sky_1796170214631,
-                        imageContentDescription = stringResource(R.string.cd_uv_hero_bg),
-                        accentTint = accentColor,
+                    WeatherHeroCard(
+                        scene = weatherScene,
+                        thermalTone = thermalTone,
+                        accentColor = accentColor,
                         modifier = Modifier.testTag("weather_hero_card"),
                     ) {
                         Row(
@@ -172,6 +182,20 @@ fun WeatherScreen(
                         nextSunriseMs = snapshot.nextSunriseEpochMs,
                         daylightDurationSec = snapshot.daylightDurationSec,
                         nowEpochMs = uiState.nowEpochMs,
+                        targetZone = targetZone,
+                    )
+                }
+
+                // 2b. Moon Phase, Illumination & Moonrise/Moonset Card
+                item(key = "weather_lunar") {
+                    val lunar = LunarAstronomy.compute(
+                        epochMs = uiState.nowEpochMs,
+                        latitudeDeg = location.latitude,
+                        longitudeDeg = location.longitude,
+                        targetZone = targetZone,
+                    )
+                    MoonPhaseCard(
+                        lunar = lunar,
                         targetZone = targetZone,
                     )
                 }

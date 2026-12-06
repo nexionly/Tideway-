@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,18 +64,19 @@ import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.ui.theme.TidewayThemeTokens
 import com.example.util.MarineLocation
-import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocationPickerBottomSheet(
     activeLocation: MarineLocation,
+    favoriteLocations: List<MarineLocation>,
     searchQuery: String,
     searchResults: List<MarineLocation>,
     isSearching: Boolean,
     searchError: String?,
     onSearchQueryChange: (String) -> Unit,
     onSelectLocation: (MarineLocation) -> Unit,
+    onToggleFavorite: (MarineLocation) -> Unit,
     onUseDeviceCoordinates: (Double, Double) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -237,53 +240,130 @@ fun LocationPickerBottomSheet(
             }
 
             val showingSearch = searchQuery.trim().length >= 2
-            val displayedList = if (showingSearch) searchResults else MarineLocation.POPULAR_PRESETS
 
-            Text(
-                text = if (showingSearch) {
-                    stringResource(R.string.location_results_header)
+            if (showingSearch) {
+                Text(
+                    text = stringResource(R.string.location_results_header),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!isSearching && searchResults.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.location_no_results),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 } else {
-                    stringResource(R.string.location_popular_header)
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            if (showingSearch && !isSearching && displayedList.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 20.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(R.string.location_no_results),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 340.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(
+                            items = searchResults,
+                            key = { "search_${it.name}_${it.latitude}_${it.longitude}" },
+                        ) { loc ->
+                            val isSelected = loc.sameLocationAs(activeLocation)
+                            val isFav = favoriteLocations.any { it.sameLocationAs(loc) }
+                            LocationRowItem(
+                                location = loc,
+                                isSelected = isSelected,
+                                isFavorite = isFav,
+                                onToggleFavorite = { onToggleFavorite(loc) },
+                                onClick = {
+                                    onSelectLocation(loc)
+                                    onDismiss()
+                                },
+                            )
+                        }
+                    }
                 }
             } else {
+                val popularRemaining = remember(favoriteLocations) {
+                    MarineLocation.POPULAR_PRESETS.filter { preset ->
+                        favoriteLocations.none { it.sameLocationAs(preset) }
+                    }
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 320.dp),
+                        .heightIn(max = 360.dp),
                     contentPadding = PaddingValues(bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(
-                        items = displayedList,
-                        key = { "${it.name}_${it.latitude}_${it.longitude}" },
-                    ) { loc ->
-                        val isSelected = abs(loc.latitude - activeLocation.latitude) < 0.02 &&
-                            abs(loc.longitude - activeLocation.longitude) < 0.02
-                        LocationRowItem(
-                            location = loc,
-                            isSelected = isSelected,
-                            onClick = {
-                                onSelectLocation(loc)
-                                onDismiss()
-                            },
-                        )
+                    if (favoriteLocations.isNotEmpty()) {
+                        item(key = "header_favorites") {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = tokens.uvModerate,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.location_favorites_header),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        items(
+                            items = favoriteLocations,
+                            key = { "fav_${it.name}_${it.latitude}_${it.longitude}" },
+                        ) { loc ->
+                            LocationRowItem(
+                                location = loc,
+                                isSelected = loc.sameLocationAs(activeLocation),
+                                isFavorite = true,
+                                onToggleFavorite = { onToggleFavorite(loc) },
+                                onClick = {
+                                    onSelectLocation(loc)
+                                    onDismiss()
+                                },
+                            )
+                        }
+                    }
+
+                    if (popularRemaining.isNotEmpty()) {
+                        item(key = "header_popular") {
+                            Text(
+                                text = stringResource(R.string.location_popular_header),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(
+                                    top = if (favoriteLocations.isNotEmpty()) 6.dp else 2.dp,
+                                    bottom = 2.dp,
+                                ),
+                            )
+                        }
+                        items(
+                            items = popularRemaining,
+                            key = { "pop_${it.name}_${it.latitude}_${it.longitude}" },
+                        ) { loc ->
+                            LocationRowItem(
+                                location = loc,
+                                isSelected = loc.sameLocationAs(activeLocation),
+                                isFavorite = false,
+                                onToggleFavorite = { onToggleFavorite(loc) },
+                                onClick = {
+                                    onSelectLocation(loc)
+                                    onDismiss()
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -295,15 +375,18 @@ fun LocationPickerBottomSheet(
 private fun LocationRowItem(
     location: MarineLocation,
     isSelected: Boolean,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
 ) {
     val tokens = TidewayThemeTokens.colors
     val shape = RoundedCornerShape(16.dp)
+    val tagKey = location.name.lowercase().replace(" ", "_")
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .testTag("location_item_${location.name.lowercase().replace(" ", "_")}")
+            .testTag("location_item_$tagKey")
             .clickable(role = Role.Button, onClick = onClick),
         shape = shape,
         color = if (isSelected) {
@@ -319,9 +402,9 @@ private fun LocationRowItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.LocationOn,
@@ -371,6 +454,18 @@ private fun LocationRowItem(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
+                )
+            }
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("location_fav_$tagKey"),
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                    contentDescription = stringResource(R.string.cd_toggle_favorite_location),
+                    tint = if (isFavorite) tokens.uvModerate else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -11,6 +11,7 @@ import com.example.data.local.WeatherDailyEntity
 import com.example.data.local.WeatherDao
 import com.example.data.local.WeatherHourlyEntity
 import com.example.data.remote.OpenMeteoForecastApi
+import com.example.data.remote.OpenMeteoMarineApi
 import com.example.util.MarineLocation
 import com.example.util.UnitFormatters
 import com.example.util.UvCategory
@@ -50,6 +51,7 @@ data class WeatherSnapshot(
 
 class UvRepository(
     private val openMeteoForecastApi: OpenMeteoForecastApi,
+    private val openMeteoMarineApi: OpenMeteoMarineApi,
     private val uvDao: UvDao,
     private val weatherDao: WeatherDao,
     private val tideDao: TideDao,
@@ -172,6 +174,16 @@ class UvRepository(
 
             val sunriseIso = dailyDto?.sunrise?.firstOrNull().orEmpty()
             val sunsetIso = dailyDto?.sunset?.firstOrNull().orEmpty()
+
+            // Optional global marine swell & sea surface temp (gracefully null for inland locations)
+            val marineCurrent = runCatching {
+                openMeteoMarineApi.getMarineCurrent(
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    timezone = resolvedTzId,
+                ).current
+            }.getOrNull()
+
             tideDao.upsertMarineContext(
                 MarineContextEntity(
                     id = 1,
@@ -181,6 +193,13 @@ class UvRepository(
                     sunriseIso = sunriseIso,
                     sunsetIso = sunsetIso,
                     timezoneId = resolvedTzId,
+                    seaSurfaceTempC = marineCurrent?.seaSurfaceTemperature,
+                    waveHeightM = marineCurrent?.waveHeight,
+                    wavePeriodSec = marineCurrent?.wavePeriod,
+                    waveDirectionDeg = marineCurrent?.waveDirection,
+                    swellHeightM = marineCurrent?.swellWaveHeight,
+                    swellPeriodSec = marineCurrent?.swellWavePeriod,
+                    swellDirectionDeg = marineCurrent?.swellWaveDirection,
                     updatedAtMs = nowMs,
                 ),
             )

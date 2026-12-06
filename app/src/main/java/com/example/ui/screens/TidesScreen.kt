@@ -43,11 +43,14 @@ import com.example.data.local.TideExtremeEntity
 import com.example.ui.components.BentoMetricTile
 import com.example.ui.components.HeroCoastalCard
 import com.example.ui.components.InteractiveTideChart
+import com.example.ui.components.MarineSwellCard
+import com.example.ui.components.MoonPhaseCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TideMiniCurve
 import com.example.ui.components.VancouverFooter
 import com.example.ui.theme.TidewayThemeTokens
 import com.example.ui.viewmodel.TidewayUiState
+import com.example.util.LunarAstronomy
 import com.example.util.UnitFormatters
 import com.example.util.UnitSystem
 import com.example.util.VancouverTime
@@ -331,7 +334,32 @@ fun TidesScreen(
                     }
                 }
 
-                // 5. Minimal Local Clock Footer
+                // 5. Global Ocean Swell, Wave Period & Sea Surface Temp
+                val marineCtx = uiState.marineContext
+                if (marineCtx != null && (marineCtx.swellHeightM != null || marineCtx.waveHeightM != null || marineCtx.seaSurfaceTempC != null)) {
+                    item(key = "tide_swell_card") {
+                        MarineSwellCard(
+                            marineContext = marineCtx,
+                            unitSystem = unitSystem,
+                        )
+                    }
+                }
+
+                // 6. Moon Phase & Spring/Neap Tidal Influence
+                item(key = "tide_lunar_card") {
+                    val lunar = LunarAstronomy.compute(
+                        epochMs = uiState.nowEpochMs,
+                        latitudeDeg = location.latitude,
+                        longitudeDeg = location.longitude,
+                        targetZone = targetZone,
+                    )
+                    MoonPhaseCard(
+                        lunar = lunar,
+                        targetZone = targetZone,
+                    )
+                }
+
+                // 7. Minimal Local Clock Footer
                 item(key = "tide_footer") {
                     VancouverFooter(
                         nowEpochMs = uiState.nowEpochMs,

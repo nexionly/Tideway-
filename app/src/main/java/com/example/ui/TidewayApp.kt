@@ -26,6 +26,9 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.WbSunny
@@ -67,6 +70,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.ui.components.LocationPickerBottomSheet
 import com.example.ui.components.PreferencesBottomSheet
+import com.example.ui.components.ShareConditionsBottomSheet
 import com.example.ui.screens.TidesScreen
 import com.example.ui.screens.UvScreen
 import com.example.ui.screens.WaterQualityScreen
@@ -136,6 +140,7 @@ fun TidewayApp(
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_TIDES
     var showPreferencesSheet by remember { mutableStateOf(false) }
     var showLocationSheet by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
 
     // Respect the user's custom tab order while keeping Water Quality exclusive to Metro Vancouver
     val visibleTabs = remember(uiState.preferences.navOrder, uiState.isWaterQualityAvailable) {
@@ -178,6 +183,8 @@ fun TidewayApp(
                 CompactMarineTopBar(
                     uiState = uiState,
                     onOpenLocationPicker = { showLocationSheet = true },
+                    onToggleFavoriteLocation = { viewModel.toggleFavoriteLocation() },
+                    onOpenShare = { showShareSheet = true },
                     onRefresh = { viewModel.refreshAll() },
                     onOpenPreferences = { showPreferencesSheet = true },
                 )
@@ -314,12 +321,14 @@ fun TidewayApp(
     if (showLocationSheet) {
         LocationPickerBottomSheet(
             activeLocation = uiState.activeLocation,
+            favoriteLocations = uiState.favoriteLocations,
             searchQuery = uiState.locationSearchQuery,
             searchResults = uiState.locationSearchResults,
             isSearching = uiState.isSearchingLocations,
             searchError = uiState.locationSearchError,
             onSearchQueryChange = viewModel::updateLocationSearchQuery,
             onSelectLocation = viewModel::selectLocation,
+            onToggleFavorite = viewModel::toggleFavoriteLocation,
             onUseDeviceCoordinates = viewModel::selectCoordinatesFromDevice,
             onDismiss = {
                 viewModel.clearLocationSearch()
@@ -342,12 +351,20 @@ fun TidewayApp(
             onDismiss = { showPreferencesSheet = false },
         )
     }
+    if (showShareSheet) {
+        ShareConditionsBottomSheet(
+            uiState = uiState,
+            onDismiss = { showShareSheet = false },
+        )
+    }
 }
 
 @Composable
 private fun CompactMarineTopBar(
     uiState: TidewayUiState,
     onOpenLocationPicker: () -> Unit,
+    onToggleFavoriteLocation: () -> Unit,
+    onOpenShare: () -> Unit,
     onRefresh: () -> Unit,
     onOpenPreferences: () -> Unit,
 ) {
@@ -405,6 +422,38 @@ private fun CompactMarineTopBar(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onToggleFavoriteLocation,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("top_favorite_location_button"),
+                ) {
+                    Icon(
+                        imageVector = if (uiState.isActiveLocationFavorite) {
+                            Icons.Rounded.Star
+                        } else {
+                            Icons.Rounded.StarOutline
+                        },
+                        contentDescription = stringResource(R.string.cd_toggle_favorite_location),
+                        tint = if (uiState.isActiveLocationFavorite) {
+                            tokens.uvModerate
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+                IconButton(
+                    onClick = onOpenShare,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("top_share_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.action_share),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 IconButton(
                     onClick = onRefresh,
                     modifier = Modifier

@@ -1,13 +1,19 @@
 package com.example
 
+import com.example.ui.viewmodel.TidewayUiState
+import com.example.util.ConditionsShareHelper
 import com.example.util.FitzpatrickSkinType
+import com.example.util.LunarAstronomy
 import com.example.util.MarineLocation
 import com.example.util.NavSection
+import com.example.util.ThermalTone
+import com.example.util.TidalRegime
 import com.example.util.UnitFormatters
 import com.example.util.UnitSystem
 import com.example.util.UvCategory
 import com.example.util.VancouverTime
 import com.example.util.WeatherCodeMapper
+import com.example.util.WeatherScene
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -40,6 +46,18 @@ class ExampleUnitTest {
         assertEquals("Coastal Fog", WeatherCodeMapper.describe(45).label)
         assertEquals("Rain", WeatherCodeMapper.describe(63).label)
         assertEquals("Thunderstorm", WeatherCodeMapper.describe(95).label)
+
+        // Dynamic weather scene & thermal tone resolution
+        assertEquals(WeatherScene.SUNNY_WARM, WeatherCodeMapper.resolveScene(0, isDay = true, tempC = 25.0))
+        assertEquals(WeatherScene.SUNNY_MILD, WeatherCodeMapper.resolveScene(0, isDay = true, tempC = 15.0))
+        assertEquals(WeatherScene.CLEAR_COOL, WeatherCodeMapper.resolveScene(0, isDay = true, tempC = 5.0))
+        assertEquals(WeatherScene.CLOUDY_FOG, WeatherCodeMapper.resolveScene(3, isDay = true, tempC = 14.0, cloudCoverPct = 95))
+        assertEquals(WeatherScene.RAIN, WeatherCodeMapper.resolveScene(63, isDay = true, tempC = 11.0))
+        assertEquals(WeatherScene.STORM, WeatherCodeMapper.resolveScene(95, isDay = true, tempC = 19.0))
+        assertEquals(WeatherScene.SNOW, WeatherCodeMapper.resolveScene(73, isDay = true, tempC = -2.0))
+        assertEquals(WeatherScene.CLEAR_NIGHT, WeatherCodeMapper.resolveScene(0, isDay = false, tempC = 12.0))
+        assertEquals(ThermalTone.FREEZING, WeatherCodeMapper.resolveThermalTone(-1.0))
+        assertEquals(ThermalTone.HOT, WeatherCodeMapper.resolveThermalTone(30.0))
     }
 
     @Test
@@ -118,5 +136,67 @@ class ExampleUnitTest {
         assertFalse(victoria.isVancouverArea)
         assertFalse(sydney.isVancouverArea)
         assertFalse(tokyo.isVancouverArea)
+    }
+
+    @Test
+    fun favoriteLocations_toggleAndEncodeRoundTrip() {
+        val tofino = MarineLocation.POPULAR_PRESETS.first { it.name == "Tofino" }
+        val custom = MarineLocation(
+            name = "St. John's | Harbor",
+            region = "Newfoundland\\Labrador",
+            country = "Canada",
+            countryCode = "CA",
+            latitude = 47.5615,
+            longitude = -52.7126,
+            timezoneId = "America/St_Johns",
+        )
+
+        var favs = emptyList<MarineLocation>()
+        favs = MarineLocation.toggleFavorite(favs, tofino)
+        favs = MarineLocation.toggleFavorite(favs, custom)
+        assertEquals(2, favs.size)
+        assertTrue(favs.first().sameLocationAs(custom))
+
+        val encoded = MarineLocation.encodeFavorites(favs)
+        val decoded = MarineLocation.decodeFavorites(encoded)
+        assertEquals(favs, decoded)
+
+        // Toggling an existing favorite removes it
+        val removed = MarineLocation.toggleFavorite(decoded, tofino)
+        assertEquals(1, removed.size)
+        assertTrue(removed.first().sameLocationAs(custom))
+    }
+
+    @Test
+    fun lunarAstronomy_computesPhasesRegimesAndMoonTimes() {
+        val vancouverTz = TimeZone.getTimeZone("America/Vancouver")
+        // Known New Moon anchor: 2000-01-06T18:14:00Z -> phase ~0.0, Spring Tide
+        val newMoonMs = VancouverTime.parseUtcIsoToEpoch("2000-01-06T18:14:00Z")!!
+        val newMoon = LunarAstronomy.compute(newMoonMs, 49.2827, -123.1207, vancouverTz)
+        assertEquals("New Moon", newMoon.phaseName)
+        assertEquals(TidalRegime.SPRING, newMoon.tidalRegime)
+        assertTrue(newMoon.illuminationPct <= 2)
+
+        // Half synodic month later (~14.765 days) -> Full Moon, Spring Tide, ~100% illuminated
+        val fullMoonMs = newMoonMs + (14.765 * 86_400_000.0).toLong()
+        val fullMoon = LunarAstronomy.compute(fullMoonMs, 49.2827, -123.1207, vancouverTz)
+        assertEquals("Full Moon", fullMoon.phaseName)
+        assertEquals(TidalRegime.SPRING, fullMoon.tidalRegime)
+        assertTrue(fullMoon.illuminationPct >= 98)
+        assertTrue(fullMoon.moonriseEpochMs != null || fullMoon.moonsetEpochMs != null)
+
+        // Quarter synodic month later (~7.38 days) -> First Quarter, Neap Tide, ~50% illuminated
+        val firstQuarterMs = newMoonMs + (7.382 * 86_400_000.0).toLong()
+        val firstQuarter = LunarAstronomy.compute(firstQuarterMs, 49.2827, -123.1207, vancouverTz)
+        assertEquals("First Quarter", firstQuarter.phaseName)
+        assertEquals(TidalRegime.NEAP, firstQuarter.tidalRegime)
+        assertTrue(firstQuarter.illuminationPct in 45..55)
+    }
+
+    @Test
+    fun conditionsShareHelper_formatsStructuredSummary() {
+        val summary = ConditionsShareHelper.buildSummaryText(TidewayUiState())
+        assertTrue(summary.contains("Tideway · Vancouver, BC"))
+        assertTrue(summary.contains("Moon:"))
     }
 }

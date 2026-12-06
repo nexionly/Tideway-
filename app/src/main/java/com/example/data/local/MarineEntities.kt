@@ -35,6 +35,13 @@ data class MarineContextEntity(
     val sunriseIso: String,
     val sunsetIso: String,
     val timezoneId: String,
+    val seaSurfaceTempC: Double? = null,
+    val waveHeightM: Double? = null,
+    val wavePeriodSec: Double? = null,
+    val waveDirectionDeg: Int? = null,
+    val swellHeightM: Double? = null,
+    val swellPeriodSec: Double? = null,
+    val swellDirectionDeg: Int? = null,
     val updatedAtMs: Long,
 )
 

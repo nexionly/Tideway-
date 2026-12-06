@@ -20,13 +20,43 @@
     <string name="weather_pressure_title">Pressure</string>
     <string name="weather_7day_title">7-Day Forecast</string>
     <string name="weather_empty_message">Connect to load live weather and sunrise/sunset forecasts.</string>
+    <string name="cd_weather_bg_sunny_warm">Warm sunlit coastal horizon under a clear sky</string>
+    <string name="cd_weather_bg_clear_cool">Crisp cool coastal sky over mountain waters</string>
+    <string name="cd_weather_bg_cloudy_fog">Overcast coastal clouds and drifting marine fog</string>
+    <string name="cd_weather_bg_rain_storm">Stormy coastal clouds with falling rain over the ocean</string>
+    <string name="cd_weather_bg_snow">Winter snowfall over a frosty coastal bay</string>
+    <string name="cd_weather_bg_clear_night">Starry moonlit night sky over calm ocean waters</string>
 
     <!-- Common / Top Bar / Settings -->
     <string name="station_label">Point Atkinson · 07795</string>
     <string name="region_label">Vancouver, BC</string>
     <string name="action_refresh">Refresh marine data</string>
+    <string name="action_share">Share conditions</string>
     <string name="action_preferences">Units and appearance</string>
     <string name="action_change_location">Change location</string>
+
+    <!-- Moon Phase & Ocean Swell -->
+    <string name="lunar_card_title">Moon &amp; Tides</string>
+    <string name="lunar_moonrise_label">Moonrise</string>
+    <string name="lunar_moonset_label">Moonset</string>
+    <string name="lunar_age_label">Lunar Cycle</string>
+    <string name="swell_card_title">Ocean Swell &amp; Sea Temp</string>
+    <string name="swell_height_label">Swell</string>
+    <string name="swell_direction_label">Direction</string>
+    <string name="swell_sea_temp_label">Sea Temp</string>
+    <string name="swell_quality_ground">Groundswell</string>
+    <string name="swell_quality_mid">Mid-Period</string>
+    <string name="swell_quality_wind">Wind Swell</string>
+    <string name="sea_temp_cold">Cold plunge</string>
+    <string name="sea_temp_brisk">Brisk water</string>
+    <string name="sea_temp_mild">Mild water</string>
+    <string name="sea_temp_warm">Warm water</string>
+
+    <!-- Share Conditions Sheet -->
+    <string name="share_sheet_title">Share Conditions Card</string>
+    <string name="share_sheet_subtitle">Send a coastal snapshot for this location</string>
+    <string name="share_as_image_button">Share Snapshot Card</string>
+    <string name="share_as_text_button">Share Text</string>
     <string name="offline_cached_badge">Offline · Cached</string>
     <string name="syncing_badge">Syncing</string>
     <string name="preferences_title">Display &amp; Units</string>
@@ -52,9 +82,11 @@
     <string name="location_use_current">Use Current Location</string>
     <string name="location_use_current_sub">Detect nearby tides and local UV</string>
     <string name="location_results_header">Search Results</string>
+    <string name="location_favorites_header">Saved Favorites</string>
     <string name="location_popular_header">Popular Coastal Locations</string>
     <string name="location_no_results">No matching locations found.</string>
     <string name="location_vch_badge">Water Quality</string>
+    <string name="cd_toggle_favorite_location">Toggle favorite location</string>
 
     <!-- Tides Screen -->
     <string name="tide_status_rising">Rising</string>

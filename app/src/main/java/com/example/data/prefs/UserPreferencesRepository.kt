@@ -25,6 +25,7 @@ data class UserPreferences(
     val selectedBeachId: String = "kitsilano",
     val location: MarineLocation = MarineLocation.VANCOUVER_DEFAULT,
     val navOrder: List<NavSection> = NavSection.DEFAULT_ORDER,
+    val favoriteLocations: List<MarineLocation> = emptyList(),
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -34,6 +35,7 @@ class UserPreferencesRepository(private val context: Context) {
         val SKIN_TYPE = stringPreferencesKey("skin_type")
         val SELECTED_BEACH_ID = stringPreferencesKey("selected_beach_id")
         val NAV_ORDER = stringPreferencesKey("nav_order")
+        val FAVORITE_LOCATIONS = stringPreferencesKey("favorite_locations")
         val DFO_STATION_UUID = stringPreferencesKey("dfo_station_uuid_07795")
 
         val LOC_NAME = stringPreferencesKey("loc_name")
@@ -74,6 +76,7 @@ class UserPreferencesRepository(private val context: Context) {
             selectedBeachId = prefs[Keys.SELECTED_BEACH_ID] ?: "kitsilano",
             location = location,
             navOrder = NavSection.parseOrder(prefs[Keys.NAV_ORDER]),
+            favoriteLocations = MarineLocation.decodeFavorites(prefs[Keys.FAVORITE_LOCATIONS]),
         )
     }
 
@@ -95,6 +98,14 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setNavOrder(order: List<NavSection>) {
         context.tidewayDataStore.edit { it[Keys.NAV_ORDER] = NavSection.serializeOrder(order) }
+    }
+
+    suspend fun toggleFavoriteLocation(location: MarineLocation) {
+        context.tidewayDataStore.edit { prefs ->
+            val current = MarineLocation.decodeFavorites(prefs[Keys.FAVORITE_LOCATIONS])
+            val updated = MarineLocation.toggleFavorite(current, location)
+            prefs[Keys.FAVORITE_LOCATIONS] = MarineLocation.encodeFavorites(updated)
+        }
     }
 
     suspend fun setLocation(location: MarineLocation) {

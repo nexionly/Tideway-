@@ -185,6 +185,11 @@ data class OpenMeteoMarineResponse(
 data class OpenMeteoMarineCurrentDto(
     @Json(name = "sea_surface_temperature") val seaSurfaceTemperature: Double? = null,
     @Json(name = "wave_height") val waveHeight: Double? = null,
+    @Json(name = "wave_direction") val waveDirection: Int? = null,
+    @Json(name = "wave_period") val wavePeriod: Double? = null,
+    @Json(name = "swell_wave_height") val swellWaveHeight: Double? = null,
+    @Json(name = "swell_wave_direction") val swellWaveDirection: Int? = null,
+    @Json(name = "swell_wave_period") val swellWavePeriod: Double? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -198,7 +203,7 @@ interface OpenMeteoMarineApi {
     suspend fun getMarineCurrent(
         @Query("latitude") latitude: Double,
         @Query("longitude") longitude: Double,
-        @Query("current") current: String = "sea_surface_temperature,wave_height",
+        @Query("current") current: String = "sea_surface_temperature,wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period",
         @Query("timezone") timezone: String = "auto",
     ): OpenMeteoMarineResponse
 

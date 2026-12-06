@@ -47,20 +47,23 @@ Designed for swimmers, paddlers, beachgoers, and coastal commuters, Tideway rend
 
 ## Key Features
 
-### Global Location Picker
+### Global Location Picker & Favorites
 - **Search Anywhere**: Live worldwide city and coastline search powered by Open-Meteo Geocoding, plus one-tap **Use Current Location** and curated coastal quick-picks.
-- **Automatic Local Timezones**: Tide curves, solar windows, and footer clocks automatically adapt to each location's IANA timezone.
+- **Saved Favorites**: Star any city or coastline from the top bar or picker to keep your favorite locations pinned at the top across restarts.
+- **Automatic Local Timezones**: Tide curves, solar windows, lunar rise/set, and footer clocks automatically adapt to each location's IANA timezone.
 
-### Tides
+### Tides, Swell & Moon Phase
 - **Multi-Provider Global Tides**: Automatically resolves official **DFO Canada** stations across Canada (including Point Atkinson `07795`), official **NOAA CO-OPS** stations across the United States, and **Open-Meteo Marine** sea-level predictions for coastlines worldwide.
 - **Live Interpolated Tide Height**: Continuous water height with Rising/Falling indicator, vertical datum label, and live countdown to the next High or Low tide.
 - **Next Extremes & Sparklines**: Dedicated bento tiles for approaching High and Low tides with custom Canvas `TideMiniCurve` sparklines and daily tidal range.
 - **Interactive 48-Hour Tide Curve**: Smooth GPU-accelerated Canvas chart with water-height gradient fills, extrema dots, synchronized **Now** marker, and horizontal touch scrubbing.
-- **Coastal Context**: Live wind speed, compass bearing, air temperature, and daily sunrise/sunset schedule.
+- **Ocean Swell, Wave Period & Sea Temp**: Global marine swell height, wave period quality (*Groundswell / Mid-Period / Wind Swell*), directional compass bearing, and sea surface temperature.
+- **Moon Phase & Spring/Neap Tides**: Custom Canvas lunar disc showing live illumination, moonrise/moonset times, and whether today's tidal range is amplified (*Spring Tide*) or gentler (*Neap Tide*).
 
 ### Weather & Sunrise / Sunset
+- **Dynamic Weather Imagery**: Custom coastal hero backdrops with subtle animated rain, snowfall, sunlit glow, or twinkling stars tailored to live weather conditions and temperature.
 - **Live Conditions & Feels Like**: Current temperature, apparent temperature, today's high/low, and day/night WMO condition summaries.
-- **Sunrise & Sunset Solar Arc**: Custom Canvas horizon arc displaying live solar progress, exact sunrise and sunset times in the location's timezone, total daylight duration, and countdown to the next solar transition.
+- **Sunrise, Sunset & Lunar Cycle**: Custom Canvas horizon arc displaying live solar progress, exact sunrise and sunset times, daylight duration, and countdown—paired with live moon phase and moonrise/moonset.
 - **24-Hour & 7-Day Forecasts**: Scrollable hourly outlook with precipitation probabilities and a 7-day forecast with thermal range bars.
 - **Atmospheric Telemetry**: Bento metric tiles for wind & gusts, rain chance & cloud cover, relative humidity, and barometric pressure (`hPa` / `inHg`).
 
@@ -80,6 +83,7 @@ Designed for swimmers, paddlers, beachgoers, and coastal commuters, Tideway rend
 - **Pacific Coastal Adaptive Theme**: Custom Light (*Coastal Fog*) and Dark (*Deep Ocean Slate*) palettes with System/Light/Dark switching.
 - **Instant Unit Conversion**: Toggle seamlessly between Metric (`m`, `°C`, `km/h`, `hPa`) and Imperial (`ft`, `°F`, `mph`, `inHg`) across all cards and chart axes.
 - **Customizable Bottom Menu**: Drag-and-drop or tap arrows in **Display & Units** to reorder your bottom navigation tabs in any order.
+- **Shareable Conditions Card**: One-tap share preview that renders a coastal snapshot PNG (or clean text summary) of current tides, weather, swell, sunset, and moon phase via Android's native Share Sheet.
 - **Responsive Form Factors**: Bottom `NavigationBar` on phones and `NavigationRail` with centered max-width content on tablets and foldables.
 
 ---

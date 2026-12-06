@@ -6,7 +6,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,10 +49,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +66,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -297,7 +303,12 @@ fun PreferencesBottomSheet(
     onResetNavOrder: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var isDraggingNavOrder by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { !isDraggingNavOrder },
+    )
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -307,7 +318,7 @@ fun PreferencesBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), enabled = !isDraggingNavOrder)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
@@ -396,6 +407,7 @@ fun PreferencesBottomSheet(
             NavOrderSection(
                 visibleNavSections = visibleNavSections,
                 isDefaultNavOrder = isDefaultNavOrder,
+                onDraggingChanged = { isDraggingNavOrder = it },
                 onMoveNavSection = onMoveNavSection,
                 onReorderNavSections = onReorderNavSections,
                 onResetNavOrder = onResetNavOrder,
@@ -408,6 +420,7 @@ fun PreferencesBottomSheet(
 private fun NavOrderSection(
     visibleNavSections: List<NavSection>,
     isDefaultNavOrder: Boolean,
+    onDraggingChanged: (Boolean) -> Unit,
     onMoveNavSection: (NavSection, Int) -> Unit,
     onReorderNavSections: (List<NavSection>) -> Unit,
     onResetNavOrder: () -> Unit,
@@ -417,10 +430,21 @@ private fun NavOrderSection(
     val rowHeight = 56.dp
     val rowSpacing = 8.dp
     val rowStepPx = with(density) { (rowHeight + rowSpacing).toPx() }
+    val rightButtonsWidthPx = with(density) { 104.dp.toPx() }
 
-    var localOrder by remember(visibleNavSections) { mutableStateOf(visibleNavSections) }
+    var localOrder by remember { mutableStateOf(visibleNavSections) }
     var draggingSection by remember { mutableStateOf<NavSection?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
+
+    // Keep local list synchronized with persisted preferences only when not actively dragging
+    LaunchedEffect(visibleNavSections, draggingSection) {
+        if (draggingSection == null) {
+            localOrder = visibleNavSections
+        }
+    }
+
+    val latestOnReorder by rememberUpdatedState(onReorderNavSections)
+    val latestOnDraggingChanged by rememberUpdatedState(onDraggingChanged)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -453,180 +477,208 @@ private fun NavOrderSection(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
-            localOrder.forEachIndexed { index, section ->
-                val isDragging = draggingSection == section
-                val label = stringResource(section.labelRes())
-                val icon = section.iconVector()
-                val shape = RoundedCornerShape(16.dp)
-                val tokens = TidewayThemeTokens.colors
-
-                Surface(
-                    shape = shape,
-                    color = if (isDragging) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                    border = BorderStroke(
-                        width = if (isDragging) 1.5.dp else 1.dp,
-                        color = if (isDragging) MaterialTheme.colorScheme.primary else tokens.cardBorder,
-                    ),
-                    shadowElevation = if (isDragging) 6.dp else 0.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(rowHeight)
-                        .zIndex(if (isDragging) 1f else 0f)
-                        .graphicsLayer {
-                            translationY = if (isDragging) dragOffsetY else 0f
-                            scaleX = if (isDragging) 1.02f else 1f
-                            scaleY = if (isDragging) 1.02f else 1f
+        // Single static pointerInput host on the container prevents gesture cancellation when rows swap
+        Column(
+            verticalArrangement = Arrangement.spacedBy(rowSpacing),
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(rowStepPx, rightButtonsWidthPx) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        // Leave the right-side Up/Down IconButtons free for normal clicks
+                        if (down.position.x >= size.width - rightButtonsWidthPx) {
+                            return@awaitEachGesture
                         }
-                        .testTag("nav_order_row_${section.route}"),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 4.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Drag handle (48dp touch target)
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .pointerInput(section) {
-                                    detectVerticalDragGestures(
-                                        onDragStart = {
-                                            draggingSection = section
-                                            dragOffsetY = 0f
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        },
-                                        onVerticalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            dragOffsetY += dragAmount
-                                            val currentIdx = localOrder.indexOf(section)
-                                            if (currentIdx != -1) {
-                                                if (dragOffsetY > rowStepPx * 0.55f && currentIdx < localOrder.lastIndex) {
-                                                    val mutable = localOrder.toMutableList()
-                                                    val swapped = mutable[currentIdx + 1]
-                                                    mutable[currentIdx + 1] = section
-                                                    mutable[currentIdx] = swapped
-                                                    localOrder = mutable
-                                                    dragOffsetY -= rowStepPx
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                } else if (dragOffsetY < -rowStepPx * 0.55f && currentIdx > 0) {
-                                                    val mutable = localOrder.toMutableList()
-                                                    val swapped = mutable[currentIdx - 1]
-                                                    mutable[currentIdx - 1] = section
-                                                    mutable[currentIdx] = swapped
-                                                    localOrder = mutable
-                                                    dragOffsetY += rowStepPx
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                }
-                                            }
-                                        },
-                                        onDragEnd = {
-                                            val finalOrder = localOrder
-                                            draggingSection = null
-                                            dragOffsetY = 0f
-                                            onReorderNavSections(finalOrder)
-                                        },
-                                        onDragCancel = {
-                                            draggingSection = null
-                                            dragOffsetY = 0f
-                                            localOrder = visibleNavSections
-                                        },
-                                    )
+                        if (localOrder.size < 2) return@awaitEachGesture
+
+                        val startIdx = (down.position.y / rowStepPx)
+                            .toInt()
+                            .coerceIn(0, localOrder.lastIndex)
+                        val activeSection = localOrder[startIdx]
+
+                        down.consume()
+                        draggingSection = activeSection
+                        dragOffsetY = 0f
+                        latestOnDraggingChanged(true)
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+
+                        var didSwap = false
+                        try {
+                            val completed = drag(down.id) { change ->
+                                val dy = change.positionChange().y
+                                change.consume()
+                                val currentIdx = localOrder.indexOf(activeSection)
+                                if (currentIdx != -1) {
+                                    val minOffset = -(currentIdx * rowStepPx) - rowStepPx * 0.2f
+                                    val maxOffset = ((localOrder.lastIndex - currentIdx) * rowStepPx) + rowStepPx * 0.2f
+                                    dragOffsetY = (dragOffsetY + dy).coerceIn(minOffset, maxOffset)
+
+                                    while (dragOffsetY > rowStepPx * 0.5f && localOrder.indexOf(activeSection) < localOrder.lastIndex) {
+                                        val idx = localOrder.indexOf(activeSection)
+                                        val mutable = localOrder.toMutableList()
+                                        mutable[idx] = mutable[idx + 1]
+                                        mutable[idx + 1] = activeSection
+                                        localOrder = mutable
+                                        dragOffsetY -= rowStepPx
+                                        didSwap = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    while (dragOffsetY < -rowStepPx * 0.5f && localOrder.indexOf(activeSection) > 0) {
+                                        val idx = localOrder.indexOf(activeSection)
+                                        val mutable = localOrder.toMutableList()
+                                        mutable[idx] = mutable[idx - 1]
+                                        mutable[idx - 1] = activeSection
+                                        localOrder = mutable
+                                        dragOffsetY += rowStepPx
+                                        didSwap = true
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
                                 }
-                                .testTag("nav_order_drag_${section.route}"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DragHandle,
-                                contentDescription = stringResource(R.string.cd_drag_tab_handle, label),
-                                tint = if (isDragging) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(22.dp),
-                            )
+                            }
+                            if (completed && didSwap) {
+                                latestOnReorder(localOrder)
+                            } else if (!completed) {
+                                localOrder = visibleNavSections
+                            }
+                        } finally {
+                            draggingSection = null
+                            dragOffsetY = 0f
+                            latestOnDraggingChanged(false)
                         }
+                    }
+                },
+        ) {
+            localOrder.forEachIndexed { index, section ->
+                key(section) {
+                    val isDragging = draggingSection == section
+                    val label = stringResource(section.labelRes())
+                    val icon = section.iconVector()
+                    val shape = RoundedCornerShape(16.dp)
+                    val tokens = TidewayThemeTokens.colors
 
-                        // Position badge + icon + section label
+                    Surface(
+                        shape = shape,
+                        color = if (isDragging) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        border = BorderStroke(
+                            width = if (isDragging) 1.5.dp else 1.dp,
+                            color = if (isDragging) MaterialTheme.colorScheme.primary else tokens.cardBorder,
+                        ),
+                        shadowElevation = if (isDragging) 8.dp else 0.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(rowHeight)
+                            .zIndex(if (isDragging) 2f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragOffsetY else 0f
+                                scaleX = if (isDragging) 1.02f else 1f
+                                scaleY = if (isDragging) 1.02f else 1f
+                            }
+                            .testTag("nav_order_row_${section.route}"),
+                    ) {
                         Row(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = 4.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            // Visual drag grip indicator (gesture handled on static container)
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                    .size(48.dp)
+                                    .testTag("nav_order_drag_${section.route}"),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = "${index + 1}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary,
+                                Icon(
+                                    imageVector = Icons.Rounded.DragHandle,
+                                    contentDescription = stringResource(R.string.cd_drag_tab_handle, label),
+                                    tint = if (isDragging) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (isDragging) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (isDragging) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                        }
 
-                        // Accessible Move Up / Move Down buttons (48dp touch targets)
-                        IconButton(
-                            onClick = { onMoveNavSection(section, -1) },
-                            enabled = index > 0,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("nav_order_up_${section.route}"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowUp,
-                                contentDescription = stringResource(R.string.cd_move_tab_up, label),
-                                tint = if (index > 0) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                },
-                            )
-                        }
-                        IconButton(
-                            onClick = { onMoveNavSection(section, +1) },
-                            enabled = index < localOrder.lastIndex,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("nav_order_down_${section.route}"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = stringResource(R.string.cd_move_tab_down, label),
-                                tint = if (index < localOrder.lastIndex) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                },
-                            )
+                            // Position badge + icon + section label
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${index + 1}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isDragging) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (isDragging) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                            }
+
+                            // Accessible Move Up / Move Down buttons (48dp touch targets)
+                            IconButton(
+                                onClick = { onMoveNavSection(section, -1) },
+                                enabled = index > 0 && draggingSection == null,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("nav_order_up_${section.route}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                                    contentDescription = stringResource(R.string.cd_move_tab_up, label),
+                                    tint = if (index > 0) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                    },
+                                )
+                            }
+                            IconButton(
+                                onClick = { onMoveNavSection(section, +1) },
+                                enabled = index < localOrder.lastIndex && draggingSection == null,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("nav_order_down_${section.route}"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = stringResource(R.string.cd_move_tab_down, label),
+                                    tint = if (index < localOrder.lastIndex) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                    },
+                                )
+                            }
                         }
                     }
                 }

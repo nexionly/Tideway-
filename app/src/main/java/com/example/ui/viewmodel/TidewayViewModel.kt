@@ -61,6 +61,7 @@ class AppContainer(context: Context) {
 
     val uvRepository: UvRepository = UvRepository(
         openMeteoForecastApi = MarineNetworkModule.openMeteoForecastApi,
+        openMeteoMarineApi = MarineNetworkModule.openMeteoMarineApi,
         uvDao = database.uvDao(),
         weatherDao = database.weatherDao(),
         tideDao = database.tideDao(),
@@ -102,6 +103,12 @@ data class TidewayUiState(
 ) {
     val activeLocation: MarineLocation
         get() = preferences.location
+
+    val favoriteLocations: List<MarineLocation>
+        get() = preferences.favoriteLocations
+
+    val isActiveLocationFavorite: Boolean
+        get() = preferences.favoriteLocations.any { it.sameLocationAs(activeLocation) }
 
     val isWaterQualityAvailable: Boolean
         get() = activeLocation.isVancouverArea
@@ -439,6 +446,12 @@ class TidewayViewModel(
                 waterRepo.ensureSeeded()
             }
             refreshForLocation(location)
+        }
+    }
+
+    fun toggleFavoriteLocation(location: MarineLocation = uiState.value.activeLocation) {
+        viewModelScope.launch {
+            prefsRepo.toggleFavoriteLocation(location)
         }
     }
 
