@@ -15,6 +15,8 @@ import com.example.util.UvCategory
 import com.example.util.VancouverTime
 import com.example.util.WeatherCodeMapper
 import com.example.util.WeatherScene
+import com.example.widget.WidgetDataLoader
+import com.example.widget.waterTempComfortShort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -225,5 +227,25 @@ class ExampleUnitTest {
         assertEquals("46087", neahBay.stationId)
         assertEquals(11.3, neahBay.waterTempC!!, 0.01)
         assertEquals(1.8, neahBay.waveHeightM!!, 0.01)
+    }
+
+    @Test
+    fun widgetDataLoader_resolvesFavoriteStripWithoutDuplicates() {
+        val tofino = MarineLocation.POPULAR_PRESETS.first { it.name == "Tofino" }
+        val sydney = MarineLocation.POPULAR_PRESETS.first { it.name == "Sydney" }
+        val resolved = WidgetDataLoader.resolveFavoriteStripLocations(
+            favorites = listOf(tofino, tofino),
+            activeLocation = sydney,
+            limit = 3,
+        )
+        assertEquals(3, resolved.size)
+        assertEquals("Tofino", resolved[0].name)
+        assertEquals("Sydney", resolved[1].name)
+        assertEquals(3, resolved.map { it.name }.toSet().size)
+
+        assertEquals("Cold plunge", waterTempComfortShort(8.5))
+        assertEquals("Brisk water", waterTempComfortShort(13.0))
+        assertEquals("Mild water", waterTempComfortShort(19.0))
+        assertEquals("Warm water", waterTempComfortShort(24.0))
     }
 }

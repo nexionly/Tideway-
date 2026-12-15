@@ -36,6 +36,118 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- 1. Tide Glance Widget (2x2 & 4x2) -->
+        <receiver
+            android:name=".widget.TideGlanceWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_tide_glance_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_tide_glance" />
+        </receiver>
+
+        <!-- 2. Coastal Snapshot Widget (4x2) -->
+        <receiver
+            android:name=".widget.CoastalSnapshotWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_coastal_snapshot_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_coastal_snapshot" />
+        </receiver>
+
+        <!-- 3. Sun & Sky / Golden Hour Widget (4x2) -->
+        <receiver
+            android:name=".widget.SunSkyWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_sun_sky_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_sun_sky" />
+        </receiver>
+
+        <!-- 4. UV & Safe Sun Timer Widget (2x2) -->
+        <receiver
+            android:name=".widget.UvSafeSunWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_uv_safe_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_uv_safe_sun" />
+        </receiver>
+
+        <!-- 5. Water Temp & Swell Widget (2x2) -->
+        <receiver
+            android:name=".widget.WaterSwellWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_water_swell_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_water_swell" />
+        </receiver>
+
+        <!-- 6. Moon & Tides Widget (2x2) -->
+        <receiver
+            android:name=".widget.MoonTidesWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_moon_tides_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_moon_tides" />
+        </receiver>
+
+        <!-- 7. Vancouver Beach Watch Widget (4x2) -->
+        <receiver
+            android:name=".widget.VancouverBeachWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_vancouver_beach_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_vancouver_beach" />
+        </receiver>
+
+        <!-- 8. Favorite Locations Strip Widget (4x2) -->
+        <receiver
+            android:name=".widget.FavoriteLocationsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_favorites_strip_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_favorite_locations" />
+        </receiver>
     </application>
 
 </manifest>

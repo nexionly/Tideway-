@@ -27,6 +27,7 @@ import com.example.util.NavSection
 import com.example.util.ThemePreference
 import com.example.util.UnitSystem
 import com.example.util.VancouverTime
+import com.example.widget.TidewayWidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -370,9 +371,11 @@ class TidewayViewModel(
         tideRefreshJob = viewModelScope.launch {
             refreshingTides.value = true
             tideError.value = null
-            tideRepo.refreshTides(targetLocation).onFailure { e ->
-                tideError.value = e.localizedMessage ?: "Unable to sync tide predictions."
-            }
+            tideRepo.refreshTides(targetLocation)
+                .onSuccess { TidewayWidgetUpdater.requestUpdateAll(appContext) }
+                .onFailure { e ->
+                    tideError.value = e.localizedMessage ?: "Unable to sync tide predictions."
+                }
             refreshingTides.value = false
         }
     }
@@ -388,6 +391,7 @@ class TidewayViewModel(
                     if (!resolvedTzId.isNullOrBlank() && resolvedTzId != targetLocation.timezoneId && targetLocation.timezoneId == TimeZone.getDefault().id) {
                         prefsRepo.setLocation(targetLocation.copy(timezoneId = resolvedTzId))
                     }
+                    TidewayWidgetUpdater.requestUpdateAll(appContext)
                 }
                 .onFailure { e ->
                     uvError.value = e.localizedMessage ?: "Unable to sync UV and weather forecast."
@@ -402,9 +406,11 @@ class TidewayViewModel(
         viewModelScope.launch {
             refreshingWater.value = true
             waterError.value = null
-            waterRepo.refreshBeaches().onFailure { e ->
-                waterError.value = e.localizedMessage ?: "Unable to sync beach water quality."
-            }
+            waterRepo.refreshBeaches()
+                .onSuccess { TidewayWidgetUpdater.requestUpdateAll(appContext) }
+                .onFailure { e ->
+                    waterError.value = e.localizedMessage ?: "Unable to sync beach water quality."
+                }
             refreshingWater.value = false
         }
     }
@@ -454,6 +460,7 @@ class TidewayViewModel(
     fun toggleFavoriteLocation(location: MarineLocation = uiState.value.activeLocation) {
         viewModelScope.launch {
             prefsRepo.toggleFavoriteLocation(location)
+            TidewayWidgetUpdater.requestUpdateAll(appContext)
         }
     }
 
@@ -510,18 +517,21 @@ class TidewayViewModel(
     fun selectBeach(beachId: String) {
         viewModelScope.launch {
             prefsRepo.setSelectedBeachId(beachId)
+            TidewayWidgetUpdater.requestUpdateAll(appContext)
         }
     }
 
     fun toggleFavoriteBeach(beach: BeachWaterEntity) {
         viewModelScope.launch {
             waterRepo.toggleFavorite(beach.id, beach.isFavorite)
+            TidewayWidgetUpdater.requestUpdateAll(appContext)
         }
     }
 
     fun setUnitSystem(unitSystem: UnitSystem) {
         viewModelScope.launch {
             prefsRepo.setUnitSystem(unitSystem)
+            TidewayWidgetUpdater.requestUpdateAll(appContext)
         }
     }
 
@@ -534,6 +544,7 @@ class TidewayViewModel(
     fun setSkinType(skinType: FitzpatrickSkinType) {
         viewModelScope.launch {
             prefsRepo.setSkinType(skinType)
+            TidewayWidgetUpdater.requestUpdateAll(appContext)
         }
     }
 

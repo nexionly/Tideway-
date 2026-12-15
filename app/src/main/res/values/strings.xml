@@ -136,4 +136,23 @@
     <string name="cd_toggle_favorite">Toggle favorite beach</string>
     <string name="cd_clear_search">Clear beach search</string>
     <string name="cd_shore_hero_bg">Clear Pacific coastal water over pebbles</string>
+
+    <!-- Home Screen Widgets -->
+    <string name="widget_refresh_cd">Refresh widget data</string>
+    <string name="widget_tide_glance_name">Tide Glance</string>
+    <string name="widget_tide_glance_desc">Live tide height, rising/falling trend, next High/Low countdown, and resizable 24h tide curve.</string>
+    <string name="widget_coastal_snapshot_name">Coastal Snapshot</string>
+    <string name="widget_coastal_snapshot_desc">All-in-one tide, weather, water temperature, and UV dashboard for your location.</string>
+    <string name="widget_sun_sky_name">Sun &amp; Sky</string>
+    <string name="widget_sun_sky_desc">Live solar progress arc, sunrise and sunset times, and daylight countdown.</string>
+    <string name="widget_uv_safe_name">UV &amp; Safe Sun</string>
+    <string name="widget_uv_safe_desc">Current UV index, risk level, daily peak, and safe sun exposure minutes for your skin type.</string>
+    <string name="widget_water_swell_name">Water Temp &amp; Swell</string>
+    <string name="widget_water_swell_desc">Live buoy or marine water temperature with comfort band plus ocean swell height and period.</string>
+    <string name="widget_moon_tides_name">Moon &amp; Tides</string>
+    <string name="widget_moon_tides_desc">Live illuminated moon phase, Spring or Neap tide regime, and moonrise/moonset times.</string>
+    <string name="widget_vancouver_beach_name">Vancouver Beach Watch</string>
+    <string name="widget_vancouver_beach_desc">Swim safety status, E. coli reading, and water temperature for your favorite Vancouver beach.</string>
+    <string name="widget_favorites_strip_name">Favorite Locations</string>
+    <string name="widget_favorites_strip_desc">Compare live weather and water conditions across up to 3 saved coastal locations.</string>
 </resources>

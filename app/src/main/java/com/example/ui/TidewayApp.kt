@@ -68,6 +68,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.WidgetLaunchTarget
 import com.example.ui.components.LocationPickerBottomSheet
 import com.example.ui.components.PreferencesBottomSheet
 import com.example.ui.components.ShareConditionsBottomSheet
@@ -132,6 +133,8 @@ private val marineTabBySection: Map<NavSection, MarineTab> = listOf(
 @Composable
 fun TidewayApp(
     viewModel: TidewayViewModel,
+    widgetLaunchTarget: WidgetLaunchTarget? = null,
+    onConsumeWidgetLaunch: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -170,6 +173,22 @@ fun TidewayApp(
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    LaunchedEffect(widgetLaunchTarget?.nonce) {
+        val target = widgetLaunchTarget ?: return@LaunchedEffect
+        if (target.location != null) {
+            viewModel.selectLocation(target.location)
+        }
+        val canOpenWater = target.location?.isVancouverArea ?: uiState.isWaterQualityAvailable
+        val resolvedRoute = when (target.route) {
+            ROUTE_WEATHER -> ROUTE_WEATHER
+            ROUTE_UV -> ROUTE_UV
+            ROUTE_WATER -> if (canOpenWater) ROUTE_WATER else ROUTE_TIDES
+            else -> ROUTE_TIDES
+        }
+        navigateToTab(resolvedRoute)
+        onConsumeWidgetLaunch()
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
