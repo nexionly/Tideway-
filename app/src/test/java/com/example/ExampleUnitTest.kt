@@ -7,8 +7,10 @@ import com.example.util.FitzpatrickSkinType
 import com.example.util.LunarAstronomy
 import com.example.util.MarineLocation
 import com.example.util.NavSection
+import com.example.util.SolarAstronomy
 import com.example.util.ThermalTone
 import com.example.util.TidalRegime
+import com.example.util.TwilightBand
 import com.example.util.UnitFormatters
 import com.example.util.UnitSystem
 import com.example.util.UvCategory
@@ -65,6 +67,7 @@ class ExampleUnitTest {
 
     @Test
     fun navSection_reorderingAndSerializationPreserveHiddenSections() {
+        assertEquals(NavSection.WEATHER, NavSection.DEFAULT_ORDER.first())
         assertEquals(NavSection.DEFAULT_ORDER, NavSection.parseOrder(null))
         assertEquals(
             listOf(NavSection.WEATHER, NavSection.UV, NavSection.TIDES, NavSection.WATER),
@@ -247,5 +250,39 @@ class ExampleUnitTest {
         assertEquals("Brisk water", waterTempComfortShort(13.0))
         assertEquals("Mild water", waterTempComfortShort(19.0))
         assertEquals("Warm water", waterTempComfortShort(24.0))
+    }
+
+    @Test
+    fun solarAstronomy_computesTwilightBandsAndOrdering() {
+        val vancouverTz = TimeZone.getTimeZone("America/Vancouver")
+        // Winter in Vancouver: all twilight phases cleanly cross
+        val winterNoonMs = VancouverTime.parseUtcIsoToEpoch("2026-12-19T20:00:00Z")!!
+        val winter = SolarAstronomy.compute(winterNoonMs, 49.2827, -123.1207, vancouverTz)
+
+        val astro = winter.astronomicalTwilight as TwilightBand.Window
+        val nautical = winter.nauticalTwilight as TwilightBand.Window
+        val civil = winter.civilTwilight as TwilightBand.Window
+        val sun = winter.sunriseSunset as TwilightBand.Window
+        val golden = winter.goldenHour as TwilightBand.Window
+
+        assertTrue(astro.dawnMs < nautical.dawnMs)
+        assertTrue(nautical.dawnMs < civil.dawnMs)
+        assertTrue(civil.dawnMs < sun.dawnMs)
+        assertTrue(sun.dawnMs < golden.dawnMs)
+        assertTrue(golden.dawnMs < winter.solarNoonMs)
+        assertTrue(winter.solarNoonMs < golden.duskMs)
+        assertTrue(golden.duskMs < sun.duskMs)
+        assertTrue(sun.duskMs < civil.duskMs)
+        assertTrue(civil.duskMs < nautical.duskMs)
+        assertTrue(nautical.duskMs < astro.duskMs)
+        assertTrue(winter.maxElevationDeg in 15..20)
+
+        // Summer solstice in Vancouver (49.28°N): sun never drops below -18°, so astronomical twilight lasts all night
+        val summerNoonMs = VancouverTime.parseUtcIsoToEpoch("2026-06-21T20:00:00Z")!!
+        val summer = SolarAstronomy.compute(summerNoonMs, 49.2827, -123.1207, vancouverTz)
+        assertEquals(TwilightBand.AlwaysAbove, summer.astronomicalTwilight)
+        assertTrue(summer.nauticalTwilight is TwilightBand.Window)
+        assertTrue(summer.civilTwilight is TwilightBand.Window)
+        assertTrue(summer.maxElevationDeg in 62..66)
     }
 }

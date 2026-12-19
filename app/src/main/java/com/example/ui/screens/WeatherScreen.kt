@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +65,9 @@ import com.example.ui.components.weatherSceneAccentColor
 import com.example.ui.theme.TidewayThemeTokens
 import com.example.ui.viewmodel.TidewayUiState
 import com.example.util.LunarAstronomy
+import com.example.util.SolarAstronomy
+import com.example.util.SolarPhase
+import com.example.util.TwilightBand
 import com.example.util.UnitFormatters
 import com.example.util.UnitSystem
 import com.example.util.VancouverTime
@@ -174,13 +178,15 @@ fun WeatherScreen(
                     }
                 }
 
-                // 2. Sunrise & Sunset Solar Arc Card
+                // 2. Sunrise & Sunset Solar Arc + Twilight Phases Card
                 item(key = "weather_sun_arc") {
                     SunriseSunsetCard(
                         sunriseMs = snapshot.sunriseEpochMs,
                         sunsetMs = snapshot.sunsetEpochMs,
                         nextSunriseMs = snapshot.nextSunriseEpochMs,
                         daylightDurationSec = snapshot.daylightDurationSec,
+                        latitudeDeg = location.latitude,
+                        longitudeDeg = location.longitude,
                         nowEpochMs = uiState.nowEpochMs,
                         targetZone = targetZone,
                     )
@@ -401,30 +407,56 @@ private fun SunriseSunsetCard(
     sunsetMs: Long?,
     nextSunriseMs: Long?,
     daylightDurationSec: Double?,
+    latitudeDeg: Double,
+    longitudeDeg: Double,
     nowEpochMs: Long,
     targetZone: TimeZone,
 ) {
+    val tokens = TidewayThemeTokens.colors
     val amberGlow = MaterialTheme.colorScheme.tertiary
     val horizonColor = MaterialTheme.colorScheme.outlineVariant
     val nightArcColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
 
-    val daylightFraction: Float? = if (sunriseMs != null && sunsetMs != null && sunsetMs > sunriseMs) {
+    val solar = remember(nowEpochMs / 60_000L, latitudeDeg, longitudeDeg, targetZone.id) {
+        SolarAstronomy.compute(
+            epochMs = nowEpochMs,
+            latitudeDeg = latitudeDeg,
+            longitudeDeg = longitudeDeg,
+            targetZone = targetZone,
+        )
+    }
+
+    val effectiveSunriseMs = sunriseMs ?: (solar.sunriseSunset as? TwilightBand.Window)?.dawnMs
+    val effectiveSunsetMs = sunsetMs ?: (solar.sunriseSunset as? TwilightBand.Window)?.duskMs
+
+    val daylightFraction: Float? = if (effectiveSunriseMs != null && effectiveSunsetMs != null && effectiveSunsetMs > effectiveSunriseMs) {
         when {
-            nowEpochMs < sunriseMs -> 0f
-            nowEpochMs > sunsetMs -> 1f
-            else -> ((nowEpochMs - sunriseMs).toDouble() / (sunsetMs - sunriseMs).toDouble()).toFloat().coerceIn(0f, 1f)
+            nowEpochMs < effectiveSunriseMs -> 0f
+            nowEpochMs > effectiveSunsetMs -> 1f
+            else -> ((nowEpochMs - effectiveSunriseMs).toDouble() / (effectiveSunsetMs - effectiveSunriseMs).toDouble())
+                .toFloat()
+                .coerceIn(0f, 1f)
         }
     } else {
         null
     }
 
-    val isDaytime = sunriseMs != null && sunsetMs != null && nowEpochMs in sunriseMs..sunsetMs
+    val isDaytime = effectiveSunriseMs != null && effectiveSunsetMs != null && nowEpochMs in effectiveSunriseMs..effectiveSunsetMs
     val statusCaption = when {
-        sunriseMs == null || sunsetMs == null -> ""
-        nowEpochMs < sunriseMs -> "Sunrise in ${VancouverTime.formatCountdown(sunriseMs - nowEpochMs)}"
-        nowEpochMs <= sunsetMs -> "Sunset in ${VancouverTime.formatCountdown(sunsetMs - nowEpochMs)}"
+        effectiveSunriseMs == null || effectiveSunsetMs == null -> ""
+        nowEpochMs < effectiveSunriseMs -> "Sunrise in ${VancouverTime.formatCountdown(effectiveSunriseMs - nowEpochMs)}"
+        nowEpochMs <= effectiveSunsetMs -> "Sunset in ${VancouverTime.formatCountdown(effectiveSunsetMs - nowEpochMs)}"
         nextSunriseMs != null -> "Next sunrise in ${VancouverTime.formatCountdown(nextSunriseMs - nowEpochMs)}"
         else -> "After sunset"
+    }
+
+    val phaseColor = when (solar.currentPhase) {
+        SolarPhase.DAYLIGHT -> amberGlow
+        SolarPhase.GOLDEN_HOUR -> Color(0xFFF59E0B)
+        SolarPhase.CIVIL_TWILIGHT -> Color(0xFF38BDF8)
+        SolarPhase.NAUTICAL_TWILIGHT -> tokens.chartAccent
+        SolarPhase.ASTRONOMICAL_TWILIGHT -> Color(0xFF818CF8)
+        SolarPhase.NIGHT -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     BentoMetricTile(modifier = Modifier.testTag("sunrise_sunset_card")) {
@@ -449,19 +481,24 @@ private fun SunriseSunsetCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            if (daylightDurationSec != null) {
-                Text(
-                    text = "${UnitFormatters.formatDaylightSeconds(daylightDurationSec)} daylight",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = amberGlow,
-                )
-            }
+            StatusPill(
+                text = solar.currentPhase.label,
+                accentColor = phaseColor,
+                modifier = Modifier.testTag("weather_solar_phase_pill"),
+            )
         }
 
-        if (statusCaption.isNotBlank()) {
-            Spacer(modifier = Modifier.height(2.dp))
+        val subtitleLine = buildString {
+            if (statusCaption.isNotBlank()) append(statusCaption)
+            if (daylightDurationSec != null) {
+                if (isNotEmpty()) append(" · ")
+                append("${UnitFormatters.formatDaylightSeconds(daylightDurationSec)} daylight")
+            }
+        }
+        if (subtitleLine.isNotBlank()) {
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = statusCaption,
+                text = subtitleLine,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -562,6 +599,7 @@ private fun SunriseSunsetCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
                 Text(
@@ -570,10 +608,23 @@ private fun SunriseSunsetCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = sunriseMs?.let { VancouverTime.formatTime12h(it, targetZone) } ?: "—",
+                    text = effectiveSunriseMs?.let { VancouverTime.formatTime12h(it, targetZone) } ?: "—",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.testTag("weather_sunrise_time"),
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = stringResource(R.string.weather_solar_noon_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "${VancouverTime.formatTime12h(solar.solarNoonMs, targetZone)} · ${solar.maxElevationDeg}°",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("weather_solar_noon_time"),
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -583,13 +634,169 @@ private fun SunriseSunsetCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = sunsetMs?.let { VancouverTime.formatTime12h(it, targetZone) } ?: "—",
+                    text = effectiveSunsetMs?.let { VancouverTime.formatTime12h(it, targetZone) } ?: "—",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.testTag("weather_sunset_time"),
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        HorizontalDivider(color = tokens.cardBorder.copy(alpha = 0.7f))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Twilight & Golden Hour Breakdown Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.weather_twilight_section_title),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1.45f),
+            )
+            Text(
+                text = stringResource(R.string.weather_twilight_dawn_col),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(0.85f),
+            )
+            Text(
+                text = stringResource(R.string.weather_twilight_dusk_col),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(0.85f),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        TwilightPhaseRow(
+            title = stringResource(R.string.weather_golden_hour_label),
+            subtitle = stringResource(R.string.weather_golden_hour_desc),
+            band = solar.goldenHour,
+            accentColor = Color(0xFFF59E0B),
+            isCurrentPhase = solar.currentPhase == SolarPhase.GOLDEN_HOUR,
+            targetZone = targetZone,
+            modifier = Modifier.testTag("twilight_row_golden"),
+        )
+        TwilightPhaseRow(
+            title = stringResource(R.string.weather_civil_twilight_label),
+            subtitle = stringResource(R.string.weather_civil_twilight_desc),
+            band = solar.civilTwilight,
+            accentColor = Color(0xFF38BDF8),
+            isCurrentPhase = solar.currentPhase == SolarPhase.CIVIL_TWILIGHT,
+            targetZone = targetZone,
+            modifier = Modifier.testTag("twilight_row_civil"),
+        )
+        TwilightPhaseRow(
+            title = stringResource(R.string.weather_nautical_twilight_label),
+            subtitle = stringResource(R.string.weather_nautical_twilight_desc),
+            band = solar.nauticalTwilight,
+            accentColor = tokens.chartAccent,
+            isCurrentPhase = solar.currentPhase == SolarPhase.NAUTICAL_TWILIGHT,
+            targetZone = targetZone,
+            modifier = Modifier.testTag("twilight_row_nautical"),
+        )
+        TwilightPhaseRow(
+            title = stringResource(R.string.weather_astro_twilight_label),
+            subtitle = stringResource(R.string.weather_astro_twilight_desc),
+            band = solar.astronomicalTwilight,
+            accentColor = Color(0xFF818CF8),
+            isCurrentPhase = solar.currentPhase == SolarPhase.ASTRONOMICAL_TWILIGHT,
+            targetZone = targetZone,
+            modifier = Modifier.testTag("twilight_row_astronomical"),
+        )
+    }
+}
+
+@Composable
+private fun TwilightPhaseRow(
+    title: String,
+    subtitle: String,
+    band: TwilightBand,
+    accentColor: Color,
+    isCurrentPhase: Boolean,
+    targetZone: TimeZone,
+    modifier: Modifier = Modifier,
+) {
+    val allNightLabel = stringResource(R.string.weather_twilight_all_night)
+    val noneLabel = stringResource(R.string.weather_twilight_none)
+
+    val (morningText, eveningText) = when (band) {
+        is TwilightBand.Window ->
+            VancouverTime.formatTime12h(band.dawnMs, targetZone) to
+                VancouverTime.formatTime12h(band.duskMs, targetZone)
+        TwilightBand.AlwaysAbove -> allNightLabel to allNightLabel
+        TwilightBand.AlwaysBelow -> noneLabel to noneLabel
+    }
+
+    val rowBg = if (isCurrentPhase) {
+        accentColor.copy(alpha = 0.12f)
+    } else {
+        Color.Transparent
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(rowBg)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1.45f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(accentColor),
+            )
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = if (isCurrentPhase) FontWeight.Bold else FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+        Text(
+            text = morningText,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (isCurrentPhase) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.weight(0.85f),
+        )
+        Text(
+            text = eveningText,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (isCurrentPhase) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.weight(0.85f),
+        )
     }
 }
 

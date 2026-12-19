@@ -12,7 +12,7 @@ enum class NavSection(val route: String) {
     ;
 
     companion object {
-        val DEFAULT_ORDER: List<NavSection> = listOf(TIDES, WEATHER, UV, WATER)
+        val DEFAULT_ORDER: List<NavSection> = listOf(WEATHER, TIDES, UV, WATER)
 
         fun parseOrder(raw: String?): List<NavSection> {
             if (raw.isNullOrBlank()) return DEFAULT_ORDER

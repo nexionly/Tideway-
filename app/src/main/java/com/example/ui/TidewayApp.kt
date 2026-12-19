@@ -140,7 +140,7 @@ fun TidewayApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: ROUTE_TIDES
+    val currentRoute = backStackEntry?.destination?.route ?: ROUTE_WEATHER
     var showPreferencesSheet by remember { mutableStateOf(false) }
     var showLocationSheet by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
@@ -155,7 +155,7 @@ fun TidewayApp(
     // Automatically leave Water tab if user switches to a non-Vancouver location
     LaunchedEffect(uiState.isWaterQualityAvailable, currentRoute) {
         if (!uiState.isWaterQualityAvailable && currentRoute == ROUTE_WATER) {
-            val fallbackRoute = visibleTabs.firstOrNull()?.route ?: ROUTE_TIDES
+            val fallbackRoute = visibleTabs.firstOrNull()?.route ?: ROUTE_WEATHER
             navController.navigate(fallbackRoute) {
                 popUpTo(navController.graph.findStartDestination().id) {
                     inclusive = false
@@ -293,7 +293,7 @@ fun TidewayApp(
                 ) {
                     NavHost(
                         navController = navController,
-                        startDestination = ROUTE_TIDES,
+                        startDestination = ROUTE_WEATHER,
                         modifier = Modifier
                             .fillMaxHeight()
                             .widthIn(max = 720.dp)
